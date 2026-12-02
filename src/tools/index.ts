@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Env } from '../env';
 import type { HealthProvider } from '../providers/types';
+import { registerAppTools } from './app';
 import { registerActivityReadTools } from './read/activity';
 import { registerBodyReadTools } from './read/body';
 import { registerDashboardTool } from './read/dashboard';
@@ -26,6 +27,9 @@ export function registerAllTools(server: McpServer, provider: HealthProvider, en
   // ---- Generic read access to the whole Google Health API ----
   registerRawReadTools(server, env);
   registerDashboardTool(server, env);
+
+  // ---- The owner's phone app data (read, plus Claude's analysis/comments) ----
+  registerAppTools(server, env);
 
   // Write / delete tools (src/tools/write/*) are intentionally NOT registered:
   // this deployment only requests read-only Google Health scopes, so they

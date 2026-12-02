@@ -18,7 +18,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "build:app": "node scripts/build-app.mjs",
+    "icons": "python3 scripts/make-icons.py"
   },
   "engines": {
     "node": ">=20"

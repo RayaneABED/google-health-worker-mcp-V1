@@ -21,7 +21,17 @@ binding = "TOKENS"
 [[kv_namespaces]]
 binding = "CACHE"
 
+# The phone app's data (days, tasks, settings): one SQLite-backed Durable Object.
+[[durable_objects.bindings]]
+name = "APPSTORE"
+class_name = "AppStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AppStore"]
+
 # Secrets (Cloudflare dashboard → Worker → Settings → Variables and Secrets, type "Secret"):
 #   GOOGLE_CLIENT_ID
 #   GOOGLE_CLIENT_SECRET
 #   MCP_SHARED_SECRET   # 64 hex chars — it sits in URL paths (/mcp/<secret>, /oauth/start/<secret>)
+#   ANTHROPIC_API_KEY   # optional — instant Claude comments inside the phone app

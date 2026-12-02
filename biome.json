@@ -1,7 +1,16 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.4.12/schema.json",
   "files": {
-    "includes": ["**", "!node_modules", "!dist", "!.wrangler", "!coverage"]
+    "includes": [
+      "**",
+      "!node_modules",
+      "!dist",
+      "!.wrangler",
+      "!coverage",
+      "!app",
+      "!src/app/page.ts",
+      "!src/app/icons.ts"
+    ]
   },
   "linter": {
     "enabled": true,

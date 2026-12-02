@@ -1,5 +1,6 @@
 import { StreamableHTTPTransport } from '@hono/mcp';
 import { Hono } from 'hono';
+import { registerAppRoutes } from './app/routes';
 import { guardMiddleware } from './auth/guard';
 import { registerOAuthRoutes } from './auth/oauth-routes';
 import type { Env } from './env';
@@ -18,6 +19,7 @@ app.get('/health', (c) =>
 );
 
 registerOAuthRoutes(app);
+registerAppRoutes(app);
 
 app.post('/mcp/:secret', guardMiddleware(), async (c) => {
   const server = buildServer(c.env);
@@ -27,4 +29,5 @@ app.post('/mcp/:secret', guardMiddleware(), async (c) => {
   return response ?? c.text('', 200);
 });
 
+export { AppStore } from './app/store';
 export default app;

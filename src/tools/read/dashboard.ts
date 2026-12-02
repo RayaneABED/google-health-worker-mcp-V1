@@ -197,6 +197,130 @@ const Rollup = z
   .object({ rollupDataPoints: z.array(z.record(z.string(), z.unknown())).optional() })
   .passthrough();
 
+export type Dashboard = Record<string, unknown> & { errors: Record<string, string> };
+
+/** Builds the compact snapshot used by the app and by the app_dashboard tool. */
+export async function buildDashboard(
+  env: Env,
+  client: GoogleClient,
+  days: number,
+  end: string,
+): Promise<Dashboard> {
+  const n = days;
+  const errors: Record<string, string> = {};
+  const safe = async <T>(key: string, fn: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await fn();
+    } catch (err) {
+      errors[key] = err instanceof Error ? err.message.slice(0, 160) : String(err);
+      return undefined;
+    }
+  };
+  const reconcile = (slug: string, pageSize: number) =>
+    client
+      .requestJson(DataPoints, {
+        path: `/v4/users/me/dataTypes/${slug}/dataPoints:reconcile`,
+        query: { pageSize },
+      })
+      .then((r) => (r.dataPoints ?? []) as Rec[]);
+  const rollup = (slug: string, span: number) =>
+    client
+      .requestJson(Rollup, {
+        path: `/v4/users/me/dataTypes/${slug}/dataPoints:dailyRollUp`,
+        method: 'POST',
+        json: dailyRollUpBody(addDaysIso(end, -(span - 1)), addDaysIso(end, 1)),
+      })
+      .then((r) => (r.rollupDataPoints ?? []) as Rec[]);
+
+  const [sleep, rhr, hrv, resp, spo2, temp, steps, kcal, workouts, devices, kv] = await Promise.all(
+    [
+      safe('sleep', () => reconcile('sleep', Math.min(40, n))),
+      safe('rhr', () => reconcile('daily-resting-heart-rate', n)),
+      safe('hrv', () => reconcile('daily-heart-rate-variability', n)),
+      safe('resp', () => reconcile('daily-respiratory-rate', n)),
+      safe('spo2', () => reconcile('daily-oxygen-saturation', n)),
+      safe('temp', () => reconcile('daily-sleep-temperature-derivations', n)),
+      safe('steps', () => rollup('steps', Math.min(30, n))),
+      safe('calories', () => rollup('total-calories', 14)),
+      safe('workouts', () =>
+        client
+          .requestJson(DataPoints, {
+            path: '/v4/users/me/dataTypes/exercise/dataPoints',
+            query: { pageSize: 15 },
+          })
+          .then((r) => (r.dataPoints ?? []) as Rec[]),
+      ),
+      safe('device', () =>
+        client
+          .requestJson(
+            z
+              .object({
+                pairedDevices: z.array(z.record(z.string(), z.unknown())).optional(),
+              })
+              .passthrough(),
+            {
+              path: '/v4/users/me/pairedDevices',
+            },
+          )
+          .then((r) => (r.pairedDevices ?? []) as Rec[]),
+      ),
+      Promise.all([
+        env.TOKENS.get('connected_at'),
+        env.TOKENS.get('refresh_token'),
+        env.TOKENS.get('auth_error'),
+      ]),
+    ],
+  );
+
+  const [connectedAt, refresh, authError] = kv;
+  const age = connectedAt ? (Date.now() / 1000 - Number(connectedAt)) / 86400 : null;
+  const dev = devices?.[0];
+  const temps: Array<[string, number]> = [];
+  for (const p of temp ?? []) {
+    const r = p.dailySleepTemperatureDerivations;
+    if (!isRec(r)) continue;
+    const d = civilDate(r.date);
+    const a = num(r.nightlyTemperatureCelsius);
+    const b = num(r.baselineTemperatureCelsius);
+    if (d && a !== undefined && b !== undefined) temps.push([d, Math.round((a - b) * 100) / 100]);
+  }
+  temps.sort((a, b) => a[0].localeCompare(b[0]));
+
+  return {
+    generatedAt: new Date().toISOString(),
+    today: end,
+    connection: {
+      connected: Boolean(refresh) && !authError,
+      daysLeftIfTesting: age === null ? null : Math.max(0, Math.round((7 - age) * 10) / 10),
+      authError: authError ?? null,
+    },
+    device: dev
+      ? {
+          name: dev.deviceVersion ?? null,
+          battery: num(dev.batteryLevel) ?? null,
+          lastSync: dev.lastSyncTime ?? null,
+        }
+      : null,
+    sleep: sleep ? compactSleep(sleep) : { nights: [] },
+    rhr: compactDaily(rhr ?? [], 'dailyRestingHeartRate', 'beatsPerMinute'),
+    hrv: compactDaily(
+      hrv ?? [],
+      'dailyHeartRateVariability',
+      'averageHeartRateVariabilityMilliseconds',
+    ),
+    resp: compactDaily(resp ?? [], 'dailyRespiratoryRate', 'breathsPerMinute'),
+    spo2: compactDaily(spo2 ?? [], 'dailyOxygenSaturation', 'averagePercentage'),
+    tempDelta: temps,
+    steps: compactRollup(steps ?? [], 'steps'),
+    calories: compactRollup(kcal ?? [], 'total-calories'),
+    workouts: compactWorkouts(workouts ?? []),
+    errors,
+  };
+}
+
+export const parisToday = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+
 export function registerDashboardTool(server: McpServer, env: Env): void {
   const client = new GoogleClient(env);
 
@@ -218,120 +342,8 @@ export function registerDashboardTool(server: McpServer, env: Env): void {
     },
     async ({ days, today }) => {
       try {
-        const n = days ?? 35;
-        const end =
-          today && /^\d{4}-\d{2}-\d{2}$/.test(today)
-            ? today
-            : new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-        const errors: Record<string, string> = {};
-        const safe = async <T>(key: string, fn: () => Promise<T>): Promise<T | undefined> => {
-          try {
-            return await fn();
-          } catch (err) {
-            errors[key] = err instanceof Error ? err.message.slice(0, 160) : String(err);
-            return undefined;
-          }
-        };
-        const reconcile = (slug: string, pageSize: number) =>
-          client
-            .requestJson(DataPoints, {
-              path: `/v4/users/me/dataTypes/${slug}/dataPoints:reconcile`,
-              query: { pageSize },
-            })
-            .then((r) => (r.dataPoints ?? []) as Rec[]);
-        const rollup = (slug: string, span: number) =>
-          client
-            .requestJson(Rollup, {
-              path: `/v4/users/me/dataTypes/${slug}/dataPoints:dailyRollUp`,
-              method: 'POST',
-              json: dailyRollUpBody(addDaysIso(end, -(span - 1)), addDaysIso(end, 1)),
-            })
-            .then((r) => (r.rollupDataPoints ?? []) as Rec[]);
-
-        const [sleep, rhr, hrv, resp, spo2, temp, steps, kcal, workouts, devices, kv] =
-          await Promise.all([
-            safe('sleep', () => reconcile('sleep', Math.min(40, n))),
-            safe('rhr', () => reconcile('daily-resting-heart-rate', n)),
-            safe('hrv', () => reconcile('daily-heart-rate-variability', n)),
-            safe('resp', () => reconcile('daily-respiratory-rate', n)),
-            safe('spo2', () => reconcile('daily-oxygen-saturation', n)),
-            safe('temp', () => reconcile('daily-sleep-temperature-derivations', n)),
-            safe('steps', () => rollup('steps', Math.min(30, n))),
-            safe('calories', () => rollup('total-calories', 14)),
-            safe('workouts', () =>
-              client
-                .requestJson(DataPoints, {
-                  path: '/v4/users/me/dataTypes/exercise/dataPoints',
-                  query: { pageSize: 15 },
-                })
-                .then((r) => (r.dataPoints ?? []) as Rec[]),
-            ),
-            safe('device', () =>
-              client
-                .requestJson(
-                  z
-                    .object({
-                      pairedDevices: z.array(z.record(z.string(), z.unknown())).optional(),
-                    })
-                    .passthrough(),
-                  {
-                    path: '/v4/users/me/pairedDevices',
-                  },
-                )
-                .then((r) => (r.pairedDevices ?? []) as Rec[]),
-            ),
-            Promise.all([
-              env.TOKENS.get('connected_at'),
-              env.TOKENS.get('refresh_token'),
-              env.TOKENS.get('auth_error'),
-            ]),
-          ]);
-
-        const [connectedAt, refresh, authError] = kv;
-        const age = connectedAt ? (Date.now() / 1000 - Number(connectedAt)) / 86400 : null;
-        const dev = devices?.[0];
-        const temps: Array<[string, number]> = [];
-        for (const p of temp ?? []) {
-          const r = p.dailySleepTemperatureDerivations;
-          if (!isRec(r)) continue;
-          const d = civilDate(r.date);
-          const a = num(r.nightlyTemperatureCelsius);
-          const b = num(r.baselineTemperatureCelsius);
-          if (d && a !== undefined && b !== undefined)
-            temps.push([d, Math.round((a - b) * 100) / 100]);
-        }
-        temps.sort((a, b) => a[0].localeCompare(b[0]));
-
-        const out = {
-          generatedAt: new Date().toISOString(),
-          today: end,
-          connection: {
-            connected: Boolean(refresh) && !authError,
-            daysLeftIfTesting: age === null ? null : Math.max(0, Math.round((7 - age) * 10) / 10),
-            authError: authError ?? null,
-          },
-          device: dev
-            ? {
-                name: dev.deviceVersion ?? null,
-                battery: num(dev.batteryLevel) ?? null,
-                lastSync: dev.lastSyncTime ?? null,
-              }
-            : null,
-          sleep: sleep ? compactSleep(sleep) : { nights: [] },
-          rhr: compactDaily(rhr ?? [], 'dailyRestingHeartRate', 'beatsPerMinute'),
-          hrv: compactDaily(
-            hrv ?? [],
-            'dailyHeartRateVariability',
-            'averageHeartRateVariabilityMilliseconds',
-          ),
-          resp: compactDaily(resp ?? [], 'dailyRespiratoryRate', 'breathsPerMinute'),
-          spo2: compactDaily(spo2 ?? [], 'dailyOxygenSaturation', 'averagePercentage'),
-          tempDelta: temps,
-          steps: compactRollup(steps ?? [], 'steps'),
-          calories: compactRollup(kcal ?? [], 'total-calories'),
-          workouts: compactWorkouts(workouts ?? []),
-          errors,
-        };
+        const end = today && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : parisToday();
+        const out = await buildDashboard(env, client, days ?? 35, end);
         return { content: [{ type: 'text' as const, text: JSON.stringify(out) }] };
       } catch (err) {
         return toolErrorResult(err);
