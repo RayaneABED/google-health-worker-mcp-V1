@@ -2,6 +2,12 @@ name = "rayane-health-mcp"
 main = "src/index.ts"
 compatibility_date = "2025-11-01"
 compatibility_flags = ["nodejs_compat"]
+# Public URL https://rayane-health-mcp.<subdomain>.workers.dev
+workers_dev = true
+
+# Request logs in the Cloudflare dashboard (Observability tab) for debugging.
+[observability]
+enabled = true
 
 [vars]
 # Anthropic's published outbound range for Claude → MCP server calls.
