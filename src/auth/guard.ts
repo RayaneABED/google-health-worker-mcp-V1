@@ -29,6 +29,12 @@ export function verifyAccess(input: GuardInput): GuardResult {
     return { ok: false, status: 403, reason: 'missing_client_ip' };
   }
 
+  // ALLOWED_CIDRS="off" disables the IP allowlist (shared secret only). Use it
+  // if Claude's traffic does not arrive from Anthropic's published range.
+  if (input.allowedCidrs?.trim().toLowerCase() === 'off') {
+    return { ok: true };
+  }
+
   const cidrs = parseCidrList(input.allowedCidrs);
   if (cidrs.length === 0) {
     return { ok: false, status: 403, reason: 'no_cidr_configured' };

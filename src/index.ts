@@ -1,6 +1,7 @@
 import { StreamableHTTPTransport } from '@hono/mcp';
 import { Hono } from 'hono';
 import { guardMiddleware } from './auth/guard';
+import { registerOAuthRoutes } from './auth/oauth-routes';
 import type { Env } from './env';
 import { buildServer } from './server';
 
@@ -15,6 +16,8 @@ app.get('/health', (c) =>
     mcpProtocolVersion: '2025-06-18',
   }),
 );
+
+registerOAuthRoutes(app);
 
 app.post('/mcp/:secret', guardMiddleware(), async (c) => {
   const server = buildServer(c.env);

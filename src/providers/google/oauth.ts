@@ -33,7 +33,7 @@ async function readStoredTokens(env: Env): Promise<TokenBundle> {
   ]);
   if (!accessToken || !refreshToken || !expiresAtRaw) {
     throw new FitbitAuthError(
-      'Google tokens not found in TOKENS KV. Run `pnpm run setup:google` on a developer machine and populate the namespace.',
+      'Google tokens not found in TOKENS KV. Connect by opening /oauth/start/<secret> on the Worker.',
     );
   }
   const expiresAt = Number(expiresAtRaw);
@@ -82,6 +82,14 @@ export async function refreshTokens(env: Env, refreshToken: string): Promise<Tok
   });
   const text = await res.text();
   if (!res.ok) {
+    if (text.includes('invalid_grant')) {
+      // Refresh token revoked (7-day "Testing" expiry or manual revoke).
+      // Surfaced by /oauth/status so the app can show a reconnect button.
+      await env.TOKENS.put('auth_error', 'invalid_grant');
+      throw new FitbitAuthError(
+        'Google refresh token expired or revoked (invalid_grant). Reconnect via /oauth/start/<secret>.',
+      );
+    }
     throw new FitbitAuthError(
       `Token refresh failed: HTTP ${res.status} ${res.statusText} — ${text}`,
     );

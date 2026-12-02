@@ -41,10 +41,10 @@ export function toolErrorResult(err: unknown): ToolTextResult {
   let hint = '';
   if (err instanceof FitbitAuthError) {
     hint =
-      '\n\nHint: tokens may be missing or the refresh token is revoked. ' +
-      'Re-run `pnpm run setup:fitbit` from a developer machine and repopulate the TOKENS KV namespace.';
+      '\n\nHint: Google tokens are missing or the refresh token expired (7-day limit while the ' +
+      'Google Cloud app is in Testing). Reconnect by opening /oauth/start/<secret> on the Worker.';
   } else if (err instanceof FitbitRateLimitError) {
-    hint = `\n\nHint: retry after ${err.retryAfterSec}s. Fitbit enforces 150 requests/hour/user.`;
+    hint = `\n\nHint: retry after ${err.retryAfterSec}s. Google Health API rate limit reached.`;
   }
   return {
     content: [{ type: 'text', text: `Error: ${message}${hint}` }],

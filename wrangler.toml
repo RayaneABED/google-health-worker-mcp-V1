@@ -1,0 +1,21 @@
+name = "rayane-health-mcp"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Anthropic's published outbound range for Claude → MCP server calls.
+# Set to "off" to rely on the shared secret only (if Claude's calls are refused).
+ALLOWED_CIDRS = "160.79.104.0/21"
+
+# KV namespaces are auto-created by Wrangler on the first deploy (no ids needed).
+[[kv_namespaces]]
+binding = "TOKENS"
+
+[[kv_namespaces]]
+binding = "CACHE"
+
+# Secrets (Cloudflare dashboard → Worker → Settings → Variables and Secrets, type "Secret"):
+#   GOOGLE_CLIENT_ID
+#   GOOGLE_CLIENT_SECRET
+#   MCP_SHARED_SECRET   # 64 hex chars — it sits in URL paths (/mcp/<secret>, /oauth/start/<secret>)

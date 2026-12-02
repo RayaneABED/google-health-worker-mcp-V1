@@ -29,6 +29,7 @@ import { exec } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import { z } from 'zod';
+import { READ_SCOPES } from '../src/lib/scopes';
 
 const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -37,17 +38,8 @@ const CALLBACK_PORT = 8787;
 const CALLBACK_PATH = '/oauth/callback';
 const REDIRECT_URI = `http://${CALLBACK_HOST}:${CALLBACK_PORT}${CALLBACK_PATH}`;
 
-// The read scopes for this edition. Every scope here must also be declared
-// on the consent screen's Data Access page.
-const SCOPE_PREFIX = 'https://www.googleapis.com/auth/';
-const SCOPES = [
-  'googlehealth.profile.readonly',
-  'googlehealth.settings.readonly',
-  'googlehealth.activity_and_fitness.readonly',
-  'googlehealth.health_metrics_and_measurements.readonly',
-  'googlehealth.sleep.readonly',
-  'googlehealth.nutrition.readonly',
-].map((s) => SCOPE_PREFIX + s);
+// The read scopes for this edition (shared with the Worker's /oauth/start).
+const SCOPES = READ_SCOPES;
 
 const TokenResponse = z.object({
   access_token: z.string(),

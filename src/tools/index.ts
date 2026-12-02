@@ -8,12 +8,8 @@ import { registerHeartReadTools } from './read/heart';
 import { registerMetricsReadTools } from './read/metrics';
 import { registerNutritionReadTools } from './read/nutrition';
 import { registerProfileTool } from './read/profile';
+import { registerRawReadTools } from './read/raw';
 import { registerSleepReadTools } from './read/sleep';
-import { registerActivityWriteTool } from './write/activity';
-import { registerBodyWriteTools } from './write/body';
-import { registerFoodWriteTools } from './write/food';
-import { registerPresetTools } from './write/preset';
-import { registerSleepWriteTool } from './write/sleep';
 
 export function registerAllTools(server: McpServer, provider: HealthProvider, env: Env): void {
   // ---- Read ----
@@ -26,13 +22,10 @@ export function registerAllTools(server: McpServer, provider: HealthProvider, en
   registerNutritionReadTools(server, provider, env);
   registerMetricsReadTools(server, provider, env);
 
-  // ---- Write / delete ----
-  registerFoodWriteTools(server, provider, env);
-  registerBodyWriteTools(server, provider, env);
-  registerActivityWriteTool(server, provider, env);
-  registerSleepWriteTool(server, provider, env);
+  // ---- Generic read access to the whole Google Health API ----
+  registerRawReadTools(server, env);
 
-  // ---- Meal presets (server-side PFC storage, workaround for Fitbit
-  //      Create Food dropping macros) ----
-  registerPresetTools(server, provider, env);
+  // Write / delete tools (src/tools/write/*) are intentionally NOT registered:
+  // this deployment only requests read-only Google Health scopes, so they
+  // would always fail, and a read-only surface is safer for health data.
 }
