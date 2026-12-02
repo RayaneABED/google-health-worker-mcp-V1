@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   civilDate,
+  compactAzm,
   compactDaily,
   compactRollup,
   compactSleep,
   compactWorkouts,
+  dedupe,
   durSec,
   localDate,
 } from '../../src/tools/read/dashboard';
@@ -143,5 +145,37 @@ describe('dashboard helpers', () => {
       date: '2026-11-09',
     });
     expect(w[0]?.zones.moderate).toBe(10);
+  });
+
+  it('compacts active zone minutes with cardio and peak counting double', () => {
+    const pts = [
+      {
+        civilStartTime: { date: { year: 2026, month: 12, day: 3 } },
+        activeZoneMinutes: {
+          sumInFatBurnHeartZone: '20',
+          sumInCardioHeartZone: 5,
+          sumInPeakHeartZone: 1,
+        },
+      },
+      { civilStartTime: { date: { year: 2026, month: 12, day: 2 } }, activeZoneMinutes: {} },
+      { civilStartTime: { date: { year: 2026, month: 12, day: 4 } } },
+    ];
+    expect(compactAzm(pts)).toEqual([
+      ['2026-12-02', 0, 0, 0, 0],
+      ['2026-12-03', 32, 20, 5, 1],
+    ]);
+  });
+
+  it('keeps one value per date when rollup windows overlap', () => {
+    expect(
+      dedupe([
+        ['2026-12-03', 2500],
+        ['2026-12-01', 2400],
+        ['2026-12-03', 2600],
+      ]),
+    ).toEqual([
+      ['2026-12-01', 2400],
+      ['2026-12-03', 2600],
+    ]);
   });
 });

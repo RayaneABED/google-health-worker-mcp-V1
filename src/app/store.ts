@@ -13,7 +13,7 @@ export async function handleStoreRequest(st: DocStorage, request: Request): Prom
   const url = new URL(request.url);
   try {
     if (url.pathname === '/all' && request.method === 'GET') {
-      return json({ docs: await allDocs(st) });
+      return json({ docs: await allDocs(st, url.searchParams.get('lite') === '1') });
     }
     if (url.pathname === '/doc') {
       if (request.method === 'GET')
@@ -74,7 +74,8 @@ export function appStore(env: Env) {
       body: JSON.stringify(body),
     });
   return {
-    all: async () => (await call('/all')).docs as Record<string, unknown>,
+    all: async (lite = false) =>
+      (await call(lite ? '/all?lite=1' : '/all')).docs as Record<string, unknown>,
     get: async (path: string) => (await call(`/doc?path=${encodeURIComponent(path)}`)).doc,
     put: (path: string, data: unknown) => send('PUT', { path, data }),
     patch: async (path: string, merge: Record<string, unknown>) =>

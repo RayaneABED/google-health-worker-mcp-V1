@@ -17,7 +17,19 @@ describe('app store', () => {
     expect(checkPath('days/2026-12-02')).toBe('days/2026-12-02');
     expect(checkPath('tasks/abc_DEF-1')).toBe('tasks/abc_DEF-1');
     expect(checkPath('config/main')).toBe('config/main');
-    for (const bad of ['days/2026-12', 'tasks/', 'tasks/a/b', '../x', 'config/other', 7]) {
+    expect(checkPath('runs/app-mabc12')).toBe('runs/app-mabc12');
+    expect(checkPath('questions/q1')).toBe('questions/q1');
+    expect(checkPath('progress/faith')).toBe('progress/faith');
+    for (const bad of [
+      'days/2026-12',
+      'tasks/',
+      'tasks/a/b',
+      '../x',
+      'config/other',
+      'progress/Faith',
+      'runs/a.b',
+      7,
+    ]) {
       expect(() => checkPath(bad)).toThrow();
     }
   });
@@ -72,9 +84,36 @@ describe('app store', () => {
     expect((await call(st, 'PUT', '/doc', { path: 'days/2026-12-02', data: [1] })).status).toBe(
       400,
     );
-    const big = { blob: 'x'.repeat(100_001) };
+    const big = { blob: 'x'.repeat(120_001) };
     const res = await call(st, 'PUT', '/doc', { path: 'days/2026-12-02', data: big });
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: 'too_large' });
+  });
+
+  it('lists runs without their GPS points in lite mode', async () => {
+    const st = memStorage();
+    const run = {
+      start: '2026-12-05T18:10:00Z',
+      dist: 4200,
+      shape: [[48.9, 2.2]],
+      points: [
+        [48.9, 2.2, 0, 40, 0],
+        [48.91, 2.21, 5, 41, 0],
+      ],
+    };
+    expect((await call(st, 'PUT', '/doc', { path: 'runs/app-1', data: run })).status).toBe(200);
+    const full = (await (await call(st, 'GET', '/all')).json()) as {
+      docs: Record<string, Record<string, unknown>>;
+    };
+    expect(full.docs['runs/app-1']?.points).toBeDefined();
+    const lite = (await (await call(st, 'GET', '/all?lite=1')).json()) as {
+      docs: Record<string, Record<string, unknown>>;
+    };
+    expect(lite.docs['runs/app-1']?.points).toBeUndefined();
+    expect(lite.docs['runs/app-1']).toMatchObject({
+      hasPoints: true,
+      dist: 4200,
+      shape: [[48.9, 2.2]],
+    });
   });
 });

@@ -3,10 +3,14 @@
 //
 //   days/YYYY-MM-DD   one day: checks, body, money, faith, gym, analysis
 //   tasks/<id>        one task
+//   runs/<id>         one run or walk recorded with the phone GPS (or notes on a Fitbit one)
+//   questions/<id>    a question to the coach, and its answer
+//   progress/<name>   progress in a learning path (e.g. progress/faith)
 //   config/main       settings (prayer angles, goal weight, height…)
 
-export const PATH_RE = /^(days\/\d{4}-\d{2}-\d{2}|tasks\/[A-Za-z0-9_-]{1,64}|config\/main)$/;
-export const MAX_DOC_CHARS = 100_000;
+export const PATH_RE =
+  /^(days\/\d{4}-\d{2}-\d{2}|(tasks|runs|questions)\/[A-Za-z0-9_-]{1,64}|progress\/[a-z]{1,32}|config\/main)$/;
+export const MAX_DOC_CHARS = 120_000;
 const PREFIX = 'doc:';
 
 /** The part of Durable Object storage this module uses (easy to fake in tests). */
@@ -31,7 +35,10 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 
 export function checkPath(path: unknown): string {
   if (typeof path !== 'string' || !PATH_RE.test(path)) {
-    throw new DocError('bad_path', 'path must be days/YYYY-MM-DD, tasks/<id> or config/main');
+    throw new DocError(
+      'bad_path',
+      'path must be days/YYYY-MM-DD, tasks/<id>, runs/<id>, questions/<id>, progress/<name> or config/main',
+    );
   }
   return path;
 }
@@ -44,10 +51,17 @@ export function checkData(data: unknown): Record<string, unknown> {
   return data;
 }
 
-export async function allDocs(st: DocStorage): Promise<Record<string, unknown>> {
+/** Every document; with `lite`, runs come without their GPS points (fetch one run for those). */
+export async function allDocs(st: DocStorage, lite = false): Promise<Record<string, unknown>> {
   const map = await st.list<unknown>({ prefix: PREFIX });
   const out: Record<string, unknown> = {};
-  for (const [key, value] of map) out[key.slice(PREFIX.length)] = value;
+  for (const [key, value] of map) {
+    const path = key.slice(PREFIX.length);
+    if (lite && path.startsWith('runs/') && isObj(value) && 'points' in value) {
+      const { points: _points, ...rest } = value;
+      out[path] = { ...rest, hasPoints: Array.isArray(_points) && _points.length > 1 };
+    } else out[path] = value;
+  }
   return out;
 }
 

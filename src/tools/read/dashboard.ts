@@ -157,6 +157,27 @@ export function compactRollup(points: Rec[], slug: string): Array<[string, numbe
   return out.sort((a, b) => a[0].localeCompare(b[0]));
 }
 
+/** Active zone minutes per day: [date, total, fat burn, cardio, peak] (cardio/peak count double). */
+export function compactAzm(points: Rec[]): Array<[string, number, number, number, number]> {
+  const out: Array<[string, number, number, number, number]> = [];
+  for (const p of points) {
+    const st = isRec(p.civilStartTime) ? p.civilStartTime : undefined;
+    const d = st ? civilDate(st.date) : undefined;
+    const z = isRec(p.activeZoneMinutes) ? p.activeZoneMinutes : undefined;
+    if (!d || !z) continue;
+    const fat = num(z.sumInFatBurnHeartZone) ?? 0;
+    const cardio = num(z.sumInCardioHeartZone) ?? 0;
+    const peak = num(z.sumInPeakHeartZone) ?? 0;
+    out.push([d, fat + 2 * cardio + 2 * peak, fat, cardio, peak]);
+  }
+  return out.sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+/** Keeps the last value seen for each date (rollup windows can overlap). */
+export function dedupe(rows: Array<[string, number]>): Array<[string, number]> {
+  return [...new Map(rows)].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 export function compactWorkouts(points: Rec[]) {
   const out = [];
   for (const p of points) {
@@ -223,25 +244,36 @@ export async function buildDashboard(
         query: { pageSize },
       })
       .then((r) => (r.dataPoints ?? []) as Rec[]);
-  const rollup = (slug: string, span: number) =>
+  const rollupRange = (slug: string, from: string, toExclusive: string) =>
     client
       .requestJson(Rollup, {
         path: `/v4/users/me/dataTypes/${slug}/dataPoints:dailyRollUp`,
         method: 'POST',
-        json: dailyRollUpBody(addDaysIso(end, -(span - 1)), addDaysIso(end, 1)),
+        json: dailyRollUpBody(from, toExclusive),
       })
       .then((r) => (r.rollupDataPoints ?? []) as Rec[]);
+  const rollup = (slug: string, span: number) =>
+    rollupRange(slug, addDaysIso(end, -(span - 1)), addDaysIso(end, 1));
 
-  const [sleep, rhr, hrv, resp, spo2, temp, steps, kcal, workouts, devices, kv] = await Promise.all(
-    [
-      safe('sleep', () => reconcile('sleep', Math.min(40, n))),
+  const [sleep, rhr, hrv, resp, spo2, temp, steps, kcal, workouts, devices, kv, extra] =
+    await Promise.all([
+      safe('sleep', () => reconcile('sleep', Math.min(60, n))),
       safe('rhr', () => reconcile('daily-resting-heart-rate', n)),
       safe('hrv', () => reconcile('daily-heart-rate-variability', n)),
       safe('resp', () => reconcile('daily-respiratory-rate', n)),
       safe('spo2', () => reconcile('daily-oxygen-saturation', n)),
       safe('temp', () => reconcile('daily-sleep-temperature-derivations', n)),
       safe('steps', () => rollup('steps', Math.min(30, n))),
-      safe('calories', () => rollup('total-calories', 14)),
+      safe('calories', async () => {
+        // Google caps total-calories rollups at 14 days per call.
+        const older = await rollupRange(
+          'total-calories',
+          addDaysIso(end, -27),
+          addDaysIso(end, -13),
+        );
+        const recent = await rollup('total-calories', 14);
+        return [...older, ...recent];
+      }),
       safe('workouts', () =>
         client
           .requestJson(DataPoints, {
@@ -269,8 +301,13 @@ export async function buildDashboard(
         env.TOKENS.get('refresh_token'),
         env.TOKENS.get('auth_error'),
       ]),
-    ],
-  );
+      Promise.all([
+        safe('distance', () => rollup('distance', Math.min(30, n))),
+        safe('azm', () => rollup('active-zone-minutes', Math.min(30, n))),
+        safe('activeKcal', () => rollup('active-energy-burned', 14)),
+      ]),
+    ]);
+  const [distance, azm, activeKcal] = extra;
 
   const [connectedAt, refresh, authError] = kv;
   const age = connectedAt ? (Date.now() / 1000 - Number(connectedAt)) / 86400 : null;
@@ -312,7 +349,18 @@ export async function buildDashboard(
     spo2: compactDaily(spo2 ?? [], 'dailyOxygenSaturation', 'averagePercentage'),
     tempDelta: temps,
     steps: compactRollup(steps ?? [], 'steps'),
-    calories: compactRollup(kcal ?? [], 'total-calories'),
+    calories: dedupe(compactRollup(kcal ?? [], 'total-calories')),
+    activeKcal: compactRollup(activeKcal ?? [], 'active-energy-burned'),
+    distanceKm: compactRollup(distance ?? [], 'distance').map(
+      ([d, mm]) => [d, Math.round(mm / 10_000) / 100] as [string, number],
+    ),
+    azm: compactAzm(azm ?? []),
+    hrvDeep: compactDaily(
+      hrv ?? [],
+      'dailyHeartRateVariability',
+      'deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds',
+    ),
+    nremHr: compactDaily(hrv ?? [], 'dailyHeartRateVariability', 'nonRemHeartRateBeatsPerMinute'),
     workouts: compactWorkouts(workouts ?? []),
     errors,
   };
@@ -331,7 +379,7 @@ export function registerDashboardTool(server: McpServer, env: Env): void {
       description:
         "Everything the owner's app needs in one compact JSON: connection + device status, sleep nights (asleep/awake/deep/REM/light minutes, wake count) and the latest night's stages, daily resting HR, HRV (ms), breathing rate, SpO2 (%), skin temperature deviation (°C vs baseline), steps, total calories, recent workouts. Dates are local civil dates (YYYY-MM-DD). Read-only.",
       inputSchema: {
-        days: z.number().int().min(7).max(60).optional().describe('history depth, default 35'),
+        days: z.number().int().min(7).max(120).optional().describe('history depth, default 35'),
         today: z
           .string()
           .optional()

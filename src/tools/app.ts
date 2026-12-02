@@ -24,7 +24,7 @@ export function registerAppTools(server: McpServer, env: Env): void {
     {
       title: "Read the owner's app data",
       description:
-        'Reads what the owner logged in his phone app, by day (Europe/Paris dates). Each day: checks (actions ticked, by id: wake, weigh, fajr, dhuhr, asr, maghrib, isha, gym, cardio, meal1, meal2…), body {weight kg, waist cm, comment}, money [{amt €, src, note}], faith {counters and ticks}, gym {exercise: [[kg, reps], …]}, checkpoint {pushups, pullups, squat5, jump, row500}, analysis {text, by, at}. Also returns tasks (title, date, status todo/done, postponed count, deadline) and settings. Read-only.',
+        'Reads what the owner logged in his phone app, by day (Europe/Paris dates). Each day: checks (actions ticked, by id: wake, weigh, fajr, dhuhr, asr, maghrib, isha, gym, cardio, meal1, meal2…), body {weight kg, waist cm, comment}, money [{amt €, src, note}], faith {counters and ticks}, gym {exercise: [[kg, reps], …]}, checkpoint {pushups, pullups, squat5, jump, row500}, analysis {text, by, at}. Also returns tasks (title, date, status todo/done, postponed count, deadline), runs recorded with the phone GPS in that range (distance m, moving s, splits, pace, elevation, analysis; without GPS points), questions to the coach (q, answer when answered), faith-path progress and settings. Read-only.',
       inputSchema: {
         from: DATE.optional().describe('first day, default 6 days before `to`'),
         to: DATE.optional().describe('last day, default today (Europe/Paris)'),
@@ -35,21 +35,33 @@ export function registerAppTools(server: McpServer, env: Env): void {
       try {
         const end = to ?? parisToday();
         const start = from ?? addDaysIso(end, -6);
-        const docs = await appStore(env).all();
+        const docs = await appStore(env).all(true);
         const days: Record<string, unknown> = {};
         const tasks: unknown[] = [];
+        const runs: unknown[] = [];
+        const questions: unknown[] = [];
+        const progress: Record<string, unknown> = {};
         let settings: unknown = null;
         for (const [path, doc] of Object.entries(docs)) {
           if (path.startsWith('days/')) {
             const d = path.slice(5);
             if (d >= start && d <= end) days[d] = doc;
           } else if (path.startsWith('tasks/')) tasks.push(doc);
+          else if (path.startsWith('runs/')) {
+            const r = (doc ?? {}) as Record<string, unknown>;
+            const d = String(r.start ?? '').slice(0, 10);
+            if (!d || (d >= start && d <= end)) runs.push({ path, ...r });
+          } else if (path.startsWith('questions/')) questions.push({ path, ...(doc as object) });
+          else if (path.startsWith('progress/')) progress[path.slice(9)] = doc;
           else if (path === 'config/main') settings = doc;
         }
         const out = {
           range: { from: start, to: end },
           days,
           ...(includeTasks === false ? {} : { tasks }),
+          runs,
+          questions,
+          progress,
           settings,
         };
         return { content: [{ type: 'text' as const, text: JSON.stringify(out) }] };
@@ -99,6 +111,33 @@ export function registerAppTools(server: McpServer, env: Env): void {
               }),
             },
           ],
+        };
+      } catch (err) {
+        return toolErrorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    'app_annotate',
+    {
+      title: 'Write an analysis of a run, or answer a question, in the app',
+      description:
+        "kind 'run': writes Claude's analysis under one run (id from app_read runs, e.g. the part after runs/, or fit-<exerciseId> for a run recorded by the Fitbit). kind 'question': writes the answer to one question the owner asked the coach (id from app_read questions). Plain text in French; the app shows it as written by the AI.",
+      inputSchema: {
+        kind: z.enum(['run', 'question']),
+        id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+        text: z.string().min(1).max(4000),
+      },
+    },
+    async ({ kind, id, text }) => {
+      try {
+        const at = new Date().toISOString();
+        const merge =
+          kind === 'run' ? { analysis: { text, at, by: 'IA' } } : { answer: text, answeredAt: at };
+        await appStore(env).patch(`${kind === 'run' ? 'runs' : 'questions'}/${id}`, merge);
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify({ ok: true, kind, id }) }],
         };
       } catch (err) {
         return toolErrorResult(err);
