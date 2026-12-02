@@ -134,9 +134,9 @@ export function registerMetricsReadTools(
     {
       title: 'Cardio Fitness Score (VO2 max)',
       description:
-        'VO2 max estimate from Fitbit. Returned as a range string (e.g. "45-49") or a numeric value depending on device. Defaults to today (JST). Cached 1h.',
+        'VO2 max estimate from Fitbit. Returned as a range string (e.g. "45-49") or a numeric value depending on device. Defaults to today (Europe/Paris). Cached 1h.',
       inputSchema: {
-        date: z.string().describe('YYYY-MM-DD. Omit for today (JST).').optional(),
+        date: z.string().describe('YYYY-MM-DD. Omit for today (Europe/Paris).').optional(),
       },
       outputSchema: CardioFitnessSchema.shape,
     },

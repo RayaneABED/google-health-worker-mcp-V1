@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { assertIsoDate, normalizeRange, todayJst, toJstDateString } from '../../src/lib/date';
 
 describe('toJstDateString', () => {
-  it('formats epoch as JST date', () => {
-    // 1970-01-01T00:00:00Z → JST: 1970-01-01T09:00:00+09 → "1970-01-01"
+  it('formats epoch as a Paris date', () => {
+    // 1970-01-01T00:00:00Z → Paris 01:00 → "1970-01-01"
     expect(toJstDateString(0)).toBe('1970-01-01');
   });
 
-  it('rolls over to next day once UTC passes 15:00', () => {
-    // 2026-04-22T15:00:00Z is 2026-04-23T00:00:00 JST
-    expect(toJstDateString('2026-04-22T15:00:00Z')).toBe('2026-04-23');
-    expect(toJstDateString('2026-04-22T14:59:59Z')).toBe('2026-04-22');
+  it('rolls over at Paris midnight in winter (UTC+1)', () => {
+    expect(toJstDateString('2026-12-02T23:00:00Z')).toBe('2026-12-03');
+    expect(toJstDateString('2026-12-02T22:59:59Z')).toBe('2026-12-02');
+  });
+
+  it('rolls over at Paris midnight in summer (UTC+2)', () => {
+    expect(toJstDateString('2026-07-01T22:00:00Z')).toBe('2026-07-02');
+    expect(toJstDateString('2026-07-01T21:59:59Z')).toBe('2026-07-01');
   });
 
   it('throws on invalid input', () => {

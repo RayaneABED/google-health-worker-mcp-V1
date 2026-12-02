@@ -1,16 +1,25 @@
-const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+// The owner lives in France: "today" means the civil date in Europe/Paris
+// (DST-aware). Function names keep their historical *Jst suffix to avoid
+// churning every call site.
+export const USER_TIMEZONE = 'Europe/Paris';
+
+const DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: USER_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 /**
- * Format a Date/ms/ISO string as `YYYY-MM-DD` in JST.
- * Defaults to "today in JST" when no argument is given.
+ * Format a Date/ms/ISO string as `YYYY-MM-DD` in Europe/Paris.
+ * Defaults to "today in Paris" when no argument is given.
  */
 export function toJstDateString(input: Date | string | number = new Date()): string {
   const d = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(d.getTime())) {
     throw new RangeError(`Invalid date input: ${String(input)}`);
   }
-  const shifted = new Date(d.getTime() + JST_OFFSET_MS);
-  return shifted.toISOString().slice(0, 10);
+  return DATE_FMT.format(d);
 }
 
 export function todayJst(): string {

@@ -17,9 +17,9 @@ export function registerSleepReadTools(
     {
       title: 'Sleep logs for one day',
       description:
-        'Fitbit sleep logs (v1.2) for a date, including stage data (deep/light/rem/wake) when the device captured them. Defaults to today (JST). Cached 1h.',
+        'Fitbit sleep logs (v1.2) for a date, including stage data (deep/light/rem/wake) when the device captured them. Defaults to today (Europe/Paris). Cached 1h.',
       inputSchema: {
-        date: z.string().describe('YYYY-MM-DD. Omit for today (JST).').optional(),
+        date: z.string().describe('YYYY-MM-DD. Omit for today (Europe/Paris).').optional(),
       },
       outputSchema: { sleep: z.array(SleepLogSchema) },
     },

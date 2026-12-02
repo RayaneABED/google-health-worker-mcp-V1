@@ -22,9 +22,9 @@ export function registerActivityReadTools(
     {
       title: 'Daily activity summary',
       description:
-        'Steps, calories out, distance, heart rate zones (resting + zone minutes), active-minute bucket totals for a single day. Cached for 1 hour. NOTE: values for the current JST day can be unstable until Fitbit finalises aggregation (e.g. negative `sedentaryMinutes`, or a huge `caloriesOut` on the Out of Range zone). Prefer querying a previous day for trending analysis.',
+        'Steps, calories out, distance, heart rate zones (resting + zone minutes), active-minute bucket totals for a single day. Cached for 1 hour. NOTE: values for the current Paris day can be unstable until Fitbit finalises aggregation (e.g. negative `sedentaryMinutes`, or a huge `caloriesOut` on the Out of Range zone). Prefer querying a previous day for trending analysis.',
       inputSchema: {
-        date: z.string().describe('YYYY-MM-DD. Omit for today (JST).').optional(),
+        date: z.string().describe('YYYY-MM-DD. Omit for today (Europe/Paris).').optional(),
       },
       outputSchema: DailySummarySchema.shape,
     },
@@ -87,7 +87,9 @@ export function registerActivityReadTools(
       inputSchema: {
         beforeDate: z
           .string()
-          .describe('YYYY-MM-DD. Returns entries before this date. Defaults to today (JST).')
+          .describe(
+            'YYYY-MM-DD. Returns entries before this date. Defaults to today (Europe/Paris).',
+          )
           .optional(),
         limit: z
           .number()
