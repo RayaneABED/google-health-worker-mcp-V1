@@ -11,6 +11,22 @@ import { parisToday } from './read/dashboard';
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 
+/** Writes Claude's analysis under a run, or the answer to a question. */
+async function annotate(
+  env: Env,
+  kind: 'run' | 'question',
+  id: string,
+  text: string,
+): Promise<void> {
+  const at = new Date().toISOString();
+  const merge =
+    kind === 'run'
+      ? { analysis: { text, at, by: 'Claude' } }
+      : { answer: text, answeredAt: at, by: 'Claude' };
+  await appStore(env).patch(`${kind === 'run' ? 'runs' : 'questions'}/${id}`, merge);
+}
+const TARGET = /^(run|question):([A-Za-z0-9_-]{1,64})$/;
+
 const parisStamp = () =>
   new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'Europe/Paris',
@@ -76,7 +92,7 @@ export function registerAppTools(server: McpServer, env: Env): void {
     {
       title: "Write Claude's analysis or weigh-in comment into the app",
       description:
-        "Writes into one day of the owner's app (Europe/Paris date). `analysis` replaces the evening analysis shown in the app (plain text, 8–12 lines); `weightComment` sets the short comment shown under that day's weigh-in (1–2 sentences). Other fields of the day are kept.",
+        "Writes into one day of the owner's app (Europe/Paris date). `analysis` replaces the evening analysis shown in the app (plain text, 8–12 lines); `weightComment` sets the short comment shown under that day's weigh-in (1–2 sentences). Other fields of the day are kept. With analysisBy set to `run:<id>` or `question:<id>` (ids from app_read), `analysis` is instead written under that run or as the answer to that question.",
       inputSchema: {
         date: DATE,
         analysis: z.string().min(1).max(4000).optional(),
@@ -88,6 +104,15 @@ export function registerAppTools(server: McpServer, env: Env): void {
       try {
         if (!analysis && !weightComment) {
           return toolErrorResult(new Error('Give analysis and/or weightComment.'));
+        }
+        const target = TARGET.exec(analysisBy ?? '');
+        if (target && analysis) {
+          const kind = target[1] as 'run' | 'question';
+          const id = target[2] as string;
+          await annotate(env, kind, id, analysis);
+          return {
+            content: [{ type: 'text' as const, text: JSON.stringify({ ok: true, kind, id }) }],
+          };
         }
         const merge: Record<string, unknown> = { date };
         if (analysis)
@@ -132,10 +157,7 @@ export function registerAppTools(server: McpServer, env: Env): void {
     },
     async ({ kind, id, text }) => {
       try {
-        const at = new Date().toISOString();
-        const merge =
-          kind === 'run' ? { analysis: { text, at, by: 'IA' } } : { answer: text, answeredAt: at };
-        await appStore(env).patch(`${kind === 'run' ? 'runs' : 'questions'}/${id}`, merge);
+        await annotate(env, kind, id, text);
         return {
           content: [{ type: 'text' as const, text: JSON.stringify({ ok: true, kind, id }) }],
         };
