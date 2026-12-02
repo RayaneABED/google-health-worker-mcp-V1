@@ -3,6 +3,7 @@ import type { Env } from '../env';
 import type { HealthProvider } from '../providers/types';
 import { registerActivityReadTools } from './read/activity';
 import { registerBodyReadTools } from './read/body';
+import { registerDashboardTool } from './read/dashboard';
 import { registerDevicesTool } from './read/devices';
 import { registerHeartReadTools } from './read/heart';
 import { registerMetricsReadTools } from './read/metrics';
@@ -24,6 +25,7 @@ export function registerAllTools(server: McpServer, provider: HealthProvider, en
 
   // ---- Generic read access to the whole Google Health API ----
   registerRawReadTools(server, env);
+  registerDashboardTool(server, env);
 
   // Write / delete tools (src/tools/write/*) are intentionally NOT registered:
   // this deployment only requests read-only Google Health scopes, so they
