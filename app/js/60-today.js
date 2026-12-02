@@ -42,14 +42,15 @@ VIEWS.jour = () => {
 };
 
 function skyHero(s, isT) {
-  const pr = prayers(s), np = isT ? nextPrayer() : null, ch = (day(s).faith || {}), n = isT ? nowMin() : -1;
+  const pr = prayers(s), np = isT ? nextPrayer() : null, ch = prayedMap(s), n = isT ? nowMin() : -1;
   let h = '<section class="skyhero rise" style="--i:1">';
   if (np) h += '<div class="when"><div><div class="nx">Prochaine prière</div><div class="big" style="margin-top:6px">' + esc(PNAME[np.k]) + '</div></div><div style="text-align:right"><div class="mid">' + esc(np.inMin >= 60 ? Math.floor(np.inMin / 60) + ' h ' + pad(np.inMin % 60) : np.inMin + ' min') + '</div><div class="nx" style="margin-top:4px">à <b>' + hm(np.t) + '</b></div></div></div>';
   h += chart({ type: 'arc', s, now: isT ? n : null }, 'arc');
   h += '<div class="prow">' + PRAYERS.map((k) => { const on = !!ch[k], past = isT && n >= pr[k]; return '<button class="pr' + (on ? ' on' : '') + (np && np.k === k && np.date === s ? ' nx' : '') + (past ? ' past' : '') + '" data-act="prayer" data-k="' + k + '" aria-pressed="' + on + '"><span class="n">' + esc(PNAME[k]) + '</span><span class="t">' + hm(pr[k]) + '</span><span class="d">' + IC.check + '</span></button>'; }).join('') + '</div>';
   return h + '</section>';
 }
-ACT.prayer = (b) => { const k = b.dataset.k, s = S.view, on = !((day(s).faith || {})[k]); b.classList.toggle('on', on); pop(b.querySelector('.d')); saveDay(s, (d) => { d.faith = d.faith || {}; d.faith[k] = on; d.checks = d.checks || {}; d.checks[k] = on; }, { silent: true }); setTimeout(render, 700); };
+const prayedMap = (s) => { const f = day(s).faith || {}, c = day(s).checks || {}, o = {}; for (const k of PRAYERS) o[k] = !!(f[k] || c[k]); return o; };
+ACT.prayer = (b) => { const k = b.dataset.k, s = S.view, on = !prayedMap(s)[k]; b.classList.toggle('on', on); pop(b.querySelector('.d')); saveDay(s, (d) => { d.faith = d.faith || {}; d.faith[k] = on; d.checks = d.checks || {}; d.checks[k] = on; }, { silent: true }); setTimeout(render, 700); };
 ACT.day = (b) => { const n = Number(b.dataset.n); transition(() => { S.view = n === 0 ? today() : addD(S.view, n); renderTab(true); }); };
 
 function fastCard() {
@@ -149,7 +150,7 @@ ACT.chk = (b) => {
   $$('[data-act="chk"][data-id="' + id + '"]').forEach((x) => { x.classList.toggle('on', on); const ev = x.closest('.ev'); if (ev) ev.classList.toggle('done', on); });
   pop(b); saveDay(s, (d) => { d.checks = d.checks || {}; d.checks[id] = on; }, { silent: true }); closeSheet(); setTimeout(render, 650);
 };
-ACT.prayer2 = (b) => { const k = b.dataset.k, s = S.view, on = !((day(s).faith || {})[k]); b.classList.toggle('on', on); pop(b); saveDay(s, (d) => { d.faith = d.faith || {}; d.faith[k] = on; d.checks = d.checks || {}; d.checks[k] = on; }, { silent: true }); closeSheet(); setTimeout(render, 650); };
+ACT.prayer2 = (b) => { const k = b.dataset.k, s = S.view, on = !prayedMap(s)[k]; b.classList.toggle('on', on); pop(b); saveDay(s, (d) => { d.faith = d.faith || {}; d.faith[k] = on; d.checks = d.checks || {}; d.checks[k] = on; }, { silent: true }); closeSheet(); setTimeout(render, 650); };
 
 // ---------- détails d'un élément du planning ----------
 ACT.item = (b) => {

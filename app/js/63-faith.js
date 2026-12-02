@@ -6,14 +6,14 @@ const allLessons = () => PATH.flatMap((m) => m.lessons.map((l) => ({ ...l, mod: 
 const doneMap = () => (S.progress.faith && S.progress.faith.done) || {};
 function nextLesson() { const dm = doneMap(); return allLessons().find((l) => !dm[l.id]) || null; }
 function prayerStreak() {
-  let n = 0, d = today(); const all = (x) => PRAYERS.every((k) => faithOf(x)[k]);
+  let n = 0, d = today(); const all = (x) => PRAYERS.every((k) => prayedMap(x)[k]);
   if (!all(d)) d = addD(d, -1);
   while (d >= P.start && all(d)) { n++; d = addD(d, -1); }
   return n;
 }
 
 VIEWS.foi = () => {
-  const s = S.view, t = today(), isT = s === t, f = faithOf(s), np = nextPrayer(), pr = prayers(s);
+  const s = S.view, t = today(), isT = s === t, f = { ...faithOf(s), ...prayedMap(s) }, np = nextPrayer(), pr = prayers(s);
   let h = viewHead('Foi', isT ? esc(PNAME[np.k]) + ' dans ' + esc(np.inMin >= 60 ? Math.floor(np.inMin / 60) + ' h ' + pad(np.inMin % 60) : np.inMin + ' min') : esc(cap(dMed(s))));
   // prières
   const nDone = PRAYERS.filter((k) => f[k]).length, streak = prayerStreak();
@@ -44,7 +44,7 @@ VIEWS.foi = () => {
   // semaine
   const ds = Array.from({ length: 7 }, (_, i) => addD(t, i - 6));
   let wk = ph('Ta semaine') + '<div class="grid7"><span></span>' + ds.map((d) => '<span class="h">' + J1[dow(d)] + '<br>' + Number(d.slice(8)) + '</span>').join('');
-  for (const k of [...PRAYERS, 'qiyam', 'duha']) wk += '<span class="l">' + esc(k === 'qiyam' ? 'Qiyām' : k === 'duha' ? 'Duḥā' : PNAME[k]) + '</span>' + ds.map((d) => '<span class="c' + (faithOf(d)[k] ? ' on' : d < P.start && !S.days[d] ? ' na' : '') + '"></span>').join('');
+  for (const k of [...PRAYERS, 'qiyam', 'duha']) wk += '<span class="l">' + esc(k === 'qiyam' ? 'Qiyām' : k === 'duha' ? 'Duḥā' : PNAME[k]) + '</span>' + ds.map((d) => '<span class="c' + ((PRAYERS.includes(k) ? prayedMap(d)[k] : faithOf(d)[k]) ? ' on' : d < P.start && !S.days[d] ? ' na' : '') + '"></span>').join('');
   h += pane(wk + '</div>', '', 5);
   return h;
 };
