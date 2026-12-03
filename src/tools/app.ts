@@ -40,7 +40,7 @@ export function registerAppTools(server: McpServer, env: Env): void {
     {
       title: "Read the owner's app data",
       description:
-        'Reads what the owner logged in his phone app, by day (Europe/Paris dates). Each day: checks (actions ticked, by id: wake, weigh, fajr, dhuhr, asr, maghrib, isha, gym, cardio, meal1, meal2…), body {weight kg, waist cm, comment}, money [{amt €, src, note}], faith {counters and ticks}, gym {exercise: [[kg, reps], …]}, checkpoint {pushups, pullups, squat5, jump, row500}, analysis {text, by, at}. Also returns tasks (title, date, status todo/done, postponed count, deadline), runs recorded with the phone GPS in that range (distance m, moving s, splits, pace, elevation, analysis; without GPS points), questions to the coach (q, answer when answered), faith-path progress and settings. Read-only.',
+        'Reads what the owner logged in his phone app, by day (Europe/Paris dates). Each day: checks (actions ticked, by id: wake, weigh, fajr, dhuhr, asr, maghrib, isha, gym, cardio (evening session or test), meal1, meal2…), body {weight kg, waist cm, comment}, money [{amt €, src, note}], faith {counters and ticks}, gym {exercise: [[kg, reps], …]}, tests {cooper m in 12 min, pushups max, plank s max}, plan (what the app planned that day, saved when he opened it: gym session, gymCarriedFrom and gymMissed for sessions carried over, evening session, eveningCarriedFrom, test, moneyGoal and moneyDebt in €, prayersToMakeUp, fastHours, fastDay, vma km/h, nextTest), checkpoint {pushups, pullups, squat5, jump, row500}, analysis {text, by, at}. Also returns tasks (title, date, status todo/done, postponed count, deadline), runs recorded with the phone GPS in that range (distance m, moving s, splits, pace, elevation, analysis; without GPS points), questions to the coach (q, answer when answered), faith-path progress and settings. Read-only.',
       inputSchema: {
         from: DATE.optional().describe('first day, default 6 days before `to`'),
         to: DATE.optional().describe('last day, default today (Europe/Paris)'),
@@ -92,10 +92,10 @@ export function registerAppTools(server: McpServer, env: Env): void {
     {
       title: "Write Claude's analysis or weigh-in comment into the app",
       description:
-        "Writes into one day of the owner's app (Europe/Paris date). `analysis` replaces the evening analysis shown in the app (plain text, 8–12 lines); `weightComment` sets the short comment shown under that day's weigh-in (1–2 sentences). Other fields of the day are kept. With analysisBy set to `run:<id>` or `question:<id>` (ids from app_read), `analysis` is instead written under that run or as the answer to that question.",
+        "Writes into one day of the owner's app (Europe/Paris date). `analysis` replaces the evening report shown at the top of the app (plain text: a line starting with '## ' opens a section, the first section is the verdict shown large; a line starting with '- ' is a bullet); `weightComment` sets the short comment shown under that day's weigh-in (1–2 sentences). Other fields of the day are kept. With analysisBy set to `run:<id>` or `question:<id>` (ids from app_read), `analysis` is instead written under that run or as the answer to that question.",
       inputSchema: {
         date: DATE,
-        analysis: z.string().min(1).max(4000).optional(),
+        analysis: z.string().min(1).max(9000).optional(),
         analysisBy: z.string().max(80).optional().describe('label, default "Analyse du soir"'),
         weightComment: z.string().min(1).max(600).optional(),
       },

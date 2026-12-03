@@ -7,6 +7,12 @@ function reportFor(s, isT) {
   if (isT && nowMin() < 14 * 60) { const y = addD(s, -1), dy = day(y); if (dy.analysis && dy.analysis.text) return { s: y, a: dy.analysis, label: 'Rapport d’hier soir' }; }
   return null;
 }
+/** L'heure d'écriture : ISO, ou « jj/mm/aaaa hh:mm » écrit par le serveur. Jamais de date invalide. */
+function atTime(at) {
+  const s = String(at || '');
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) { const t = Date.parse(s); return Number.isFinite(t) ? hm(minOf(t)) : ''; }
+  const m = /(\d{1,2}):(\d{2})/.exec(s); return m ? pad(+m[1]) + ':' + m[2] : '';
+}
 function parseReport(text) {
   const out = []; let cur = null;
   for (const raw of String(text || '').split('\n')) {
@@ -28,7 +34,7 @@ function reportBody(secs) {
 function reportCard(s, isT) {
   const r = reportFor(s, isT); if (!r) return '';
   const secs = parseReport(r.a.text), first = secs.length ? secs[0].lines[0] || '' : '';
-  const when = r.a.at ? ', ' + hm(minOf(Date.parse(r.a.at))) : '';
+  const tm = atTime(r.a.at), when = tm ? ', ' + tm : '';
   if (LS.get('rep:' + r.s)) return '<section class="pane tight rise" style="--i:0"><button class="repbar" data-act="repopen" data-d="' + r.s + '"><span class="tx"><b>' + esc(r.label) + '</b><span>' + esc(first) + '</span></span>' + IC.chev + '</button></section>';
   return '<section class="pane report rise" style="--i:0"><div class="ph"><h2>' + esc(r.label) + '</h2><span class="small dim">' + esc(cap(dShort(r.s))) + esc(when) + '</span></div>' + reportBody(secs) + '<div class="btns"><button class="btn" data-act="repread" data-d="' + r.s + '">' + IC.check + 'Lu. Au travail.</button></div></section>';
 }
