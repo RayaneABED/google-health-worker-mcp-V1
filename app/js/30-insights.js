@@ -41,9 +41,9 @@ function signals(date) {
   else decision = { k: 'easy', word: 'Allège', c: 'var(--warn)' };
   if (decision.k !== 'na') {
     const t = dayType(date).k, fasting = t === 'water' || t === 'refeed';
-    decision.sub = decision.k === 'go' ? (fasting ? 'Fais la marche prévue et ton bloc force léger.' : 'Séance complète : tu peux pousser.')
-      : decision.k === 'normal' ? 'Suis le plan, sans chercher de record aujourd’hui.'
-      : 'Garde la marche, réduis la séance à la technique, couche-toi tôt.';
+    decision.sub = decision.k === 'go' ? (fasting ? 'Séance complète en mode jeûne et marche complète. Rien ne justifie de lever le pied aujourd’hui.' : 'Séance complète, et cherche à battre tes charges. Aucune série sautée.')
+      : decision.k === 'normal' ? 'Séance complète comme prévue. Pas de record forcé, mais aucune série sautée.'
+      : 'Fatigue réelle mesurée : tu fais la séance quand même, une série de moins par exercice et des charges à 85 %. Marche complète, couché tôt. On adapte, on ne saute pas.';
   }
   return { date, items, alerts, decision };
 }

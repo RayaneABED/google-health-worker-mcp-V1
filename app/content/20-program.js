@@ -3,7 +3,7 @@ const PHASES = [
   {
     id: 'fast1', k: 'water', name: 'Jeûne à l’eau', from: '2026-12-02', to: '2026-12-11', color: 'var(--p-water)',
     goal: `Vider les réserves de sucre, basculer le corps sur les graisses, casser l’habitude du sucre et remettre l’appétit à zéro.`,
-    food: [`Eau : 3 L par jour, avec une pincée de sel 3 à 4 fois`, `Café noir, thé vert, tisane de gingembre, sans sucre`, `Créatine 5 g`, `Vitamine B1, potassium, magnésium : selon ton médecin`],
+    food: [`Eau : environ 3,5 L par jour, et 1/4 de cuillère à café de sel 4 fois dans la journée`, `Café noir, thé vert, tisane de gingembre, sans sucre`, `Créatine 5 g`, `Vitamine B1, potassium, magnésium : selon ton médecin`],
     train: [`Dès le 3 déc. : bloc force seulement, 2 séries, charge modérée`, `Marche 60 minutes le soir, allure facile`],
     expect: `Les 3 premiers jours sont les plus durs : faim par vagues, parfois mal de tête (souvent le sel). Ensuite la faim baisse nettement. Sur la balance, la perte est rapide : beaucoup d’eau et de glycogène au début, puis environ 0,25 à 0,35 kg de gras par jour.`,
     watch: `Arrête et appelle ton médecin si : palpitations, malaise, vertiges qui ne passent pas en t’asseyant, confusion, vomissements, douleur dans la poitrine. Pas d’effort maximal pendant cette phase.`,

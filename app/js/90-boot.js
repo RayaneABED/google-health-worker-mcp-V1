@@ -5,7 +5,6 @@ let rolled = false;
 function rollover() {
   if (rolled) return; rolled = true; const t = today();
   for (const x of Object.values(S.tasks)) if (x && x.status === 'todo' && x.date < t) saveTask({ ...x, date: t, postponed: (x.postponed || 0) + 1 }, true);
-  if (dow(t) === 0 && t >= P.start && t <= P.end && !S.tasks['courses-' + t]) saveTask({ id: 'courses-' + t, title: 'Courses de la semaine et cuisson des œufs', dur: 60, deadline: t, date: t, status: 'todo', postponed: 0, createdAt: 0 }, true);
 }
 function start() { if (S.ready) return; S.ready = true; renderTab(true); }
 

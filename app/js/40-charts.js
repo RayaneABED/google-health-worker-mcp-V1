@@ -69,19 +69,28 @@ function drawLine(sp, W, H, el) {
 }
 // ---------- courbe x/y (profil de course) ----------
 function drawXY(sp, W, H, el) {
-  const pts = sp.pts || []; if (pts.length < 2) return '';
-  const L = 38, R = 12, Tp = 12, B = 22, x0 = pts[0][0], x1 = lastOf(pts)[0] || 1;
+  const pts = sp.pts || []; if (pts.length < 2) return '<svg viewBox="0 0 ' + W + ' ' + H + '">' + T(W / 2, H / 2, sp.empty || 'Pas encore de données', { a: 'middle', fs: 13 }) + '</svg>';
+  const L = 38, R = 12, Tp = 12, B = 22, x0 = sp.xmin != null ? sp.xmin : pts[0][0], x1 = sp.xmax != null ? sp.xmax : lastOf(pts)[0] || 1;
   const X = (x) => L + ((x - x0) / (x1 - x0 || 1)) * (W - L - R);
-  let mn = Math.min(...pts.map((p) => p[1])), mx = Math.max(...pts.map((p) => p[1])); const pad = (mx - mn) * 0.12 || 1; mn -= pad; mx += pad;
+  const ys = pts.map((p) => p[1]).concat(sp.ref ? [sp.ref.v] : []);
+  let mn = Math.min(...ys), mx = Math.max(...ys); const pad = (mx - mn) * 0.12 || 1; mn -= pad; mx += pad;
   const Y = sp.invert ? (v) => Tp + ((v - mn) / (mx - mn)) * (H - Tp - B) : (v) => Tp + (1 - (v - mn) / (mx - mn)) * (H - Tp - B), c = sp.color || 'var(--ink)';
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">';
   for (const v of niceTicks(mn, mx, 3)) { const y = Y(v); if (y < Tp - 2 || y > H - B + 2) continue; s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--line)"/>' + T(L - 8, y + 3.5, sp.tick ? sp.tick(v) : fmt(v, 0), { a: 'end' }); }
-  for (const v of niceTicks(x0, x1, 4)) s += T(X(v), H - 5, (sp.tickX ? sp.tickX(v) : fmt(v, 0)), { a: 'middle' });
-  const P2 = pts.map((p) => [X(p[0]), Y(p[1])]);
-  s += '<path d="' + mono(P2) + 'L' + P2[P2.length - 1][0].toFixed(1) + ',' + (H - B) + 'L' + P2[0][0].toFixed(1) + ',' + (H - B) + 'Z" fill="' + c + '" opacity=".12" stroke="none"/>';
-  s += '<path class="draw" pathLength="1" d="' + mono(P2) + '" stroke="' + c + '" stroke-width="2"/>';
-  el._pts = pts.map((p, i) => ({ x: P2[i][0], y: P2[i][1], lab: sp.fmtX ? sp.fmtX(p[0]) : fmt(p[0], 2), v: sp.fmtV ? sp.fmtV(p[1]) : fmt(p[1], 0) }));
-  el._geo = { T: Tp, B: H - B, c };
+  for (const v of sp.xt || niceTicks(x0, x1, 4)) s += T(X(v), H - 5, (sp.tickX ? sp.tickX(v) : fmt(v, 0)), { a: v === x0 ? 'start' : v === x1 ? 'end' : 'middle' });
+  const segs = []; let cur = [];
+  for (const p of pts) { if (cur.length && sp.gap && p[0] - cur[cur.length - 1][0] > sp.gap) { segs.push(cur); cur = []; } cur.push(p); }
+  if (cur.length) segs.push(cur);
+  const base = H - B;
+  for (const g of segs) {
+    const P2 = g.map((p) => [X(p[0]), Y(p[1])]); if (P2.length < 2) { s += '<circle cx="' + P2[0][0].toFixed(1) + '" cy="' + P2[0][1].toFixed(1) + '" r="1.5" fill="' + c + '" stroke="none"/>'; continue; }
+    const d = sp.raw ? 'M' + P2.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') : mono(P2);
+    s += '<path d="' + d + 'L' + P2[P2.length - 1][0].toFixed(1) + ',' + base + 'L' + P2[0][0].toFixed(1) + ',' + base + 'Z" fill="' + c + '" opacity=".12" stroke="none"/>';
+    s += '<path class="draw" pathLength="1" d="' + d + '" stroke="' + c + '" stroke-width="' + (sp.sw || 2) + '"/>';
+  }
+  if (sp.ref) { const y = Y(sp.ref.v); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--ink2)" stroke-width="1"/>' + T(W - R, y - 5, sp.ref.label, { a: 'end', c: 'var(--ink)', halo: true }); }
+  el._pts = pts.map((p) => ({ x: X(p[0]), y: Y(p[1]), lab: sp.fmtX ? sp.fmtX(p[0]) : fmt(p[0], 2), v: sp.fmtV ? sp.fmtV(p[1], p) : fmt(p[1], 0) }));
+  el._geo = { T: Tp, B: base, c };
   return s + '</svg>';
 }
 // ---------- barres ----------
@@ -106,7 +115,7 @@ function drawBars(sp, W, H, el) {
     el._pts.push({ x: x + bw / 2, y: Y(tot(p[1])), lab: sp.lab ? sp.lab(p[0]) : /^\d{4}-/.test(p[0]) ? dMed(p[0]) : String(p[0]), v: sp.fmtV ? sp.fmtV(p[1], p[0]) : fmt(tot(p[1]), 0) });
   });
   if (sp.goal != null) { const y = Y(sp.goal); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--ink2)" stroke-width="1"/>' + T(W - R, y - 5, sp.goalLabel || 'objectif', { a: 'end', c: 'var(--ink)', halo: true }); }
-  const every = Math.ceil(n / (W < 400 ? 7 : 10));
+  const every = sp.every || Math.ceil(n / (W < 400 ? 7 : 10));
   pts.forEach((p, i) => { if (n > 1 && i % every && i !== n - 1) return; const x = L + i * slot + slot / 2; s += T(x, H - 6, sp.xl ? sp.xl(p[0]) : /^\d{4}-/.test(p[0]) ? (n <= 10 ? J1[dow(p[0])] + ' ' + Number(p[0].slice(8)) : String(Number(p[0].slice(8)))) : String(p[0]), { a: 'middle', c: sp.hi === p[0] ? 'var(--ink)' : 'var(--ink3)' }); });
   el._geo = { T: Tp, B: base, c: cols[0] };
   return s + '</svg>';

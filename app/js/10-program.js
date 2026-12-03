@@ -85,6 +85,11 @@ const SPLIT = {
 const MAIN = ['Développé couché', 'Soulevé de terre barre hexagonale', 'Squat'];
 const splitOf = (s) => [null, 'push', 'pull', 'legs', 'push', 'pull', 'legs'][dow(s)];
 function gymPlan(s) {
+  const se = sessionFor(s); if (!se) return null;
+  const nEx = se.items.filter((i) => !i.w).length;
+  return { title: se.key === 'mob' ? 'Mobilité et gainage' : 'Séance ' + se.n.charAt(0).toLowerCase() + se.n.slice(1), name: se.n, se, min: se.min, it: { k: se.mode, txt: MODES[se.mode].n + ', ' + se.focus.toLowerCase() }, detail: [se.focus, nEx + ' exercices, environ ' + se.min + ' minutes', MODES[se.mode].n + ' : ' + MODES[se.mode].txt], blocks: se.items };
+}
+function gymPlanOld(s) {
   const it = intensity(s); if (!it) return null; const sp = splitOf(s);
   if (!sp) return { title: 'Mobilité et marche KAATSU', name: 'récupération', it, blocks: [], detail: ['20 minutes de mobilité', 'Marche avec les élastiques KAATSU en haut des bras ou des cuisses'] };
   const X = SPLIT[sp];
@@ -109,7 +114,7 @@ const MEAL = {
   R1: { items: ['6 œufs durs', '250 g de fromage blanc 0 %', '1 concombre et 1 c. à s. de vinaigre de cidre', 'Un morceau de gingembre', 'Créatine 5 g'], kcal: 565, prot: 58 },
   R2: { items: ['500 g de poulet cuit', '1 boîte de sardines ou de maquereau', '400 g de légumes verts', 'Vinaigre, piment, ail, gingembre', '250 g de fromage blanc et cannelle'], kcal: 1245, prot: 203 },
   R2S: { items: ['500 g de poulet cuit', '400 g de légumes verts', 'Vinaigre, piment, ail, gingembre', '250 g de fromage blanc et cannelle'], kcal: 1045, prot: 183 },
-  WATER: { items: ['Eau : 3 L, avec une pincée de sel 3 à 4 fois', 'Café noir, thé vert ou tisane de gingembre, sans sucre', 'Créatine 5 g', 'Vitamine B1, potassium, magnésium : selon ton médecin'], kcal: 0, prot: 0 },
+  WATER: { items: ['Eau : environ 3,5 L, et 1/4 de cuillère à café de sel 4 fois dans la journée', 'Café noir, thé vert ou tisane de gingembre, sans sucre', 'Créatine 5 g', 'Vitamine B1, potassium, magnésium : selon ton médecin'], kcal: 0, prot: 0 },
 };
 const REFEED = [
   { items: ['Bouillon de poulet salé, 2 à 3 bols'], kcal: 120, prot: 10 },
@@ -122,6 +127,7 @@ const REFEEDS = [{ items: ['Bouillon de poulet', '2 à 4 œufs'], kcal: 340, pro
 /** Apport estimé d'une journée selon sa phase : { kcal, prot } ou null. */
 function intake(s) {
   const dt = dayType(s), full = { kcal: MEAL.R1.kcal + MEAL.R2.kcal, prot: MEAL.R1.prot + MEAL.R2.prot };
+  if (s === P.start) return null; // jour 1 : repas normaux jusqu'au début du jeûne (22:00)
   if (dt.k === 'water') return { kcal: 0, prot: 0 };
   if (dt.k === 'seat') return full;
   if (dt.k === 'sfast') return { kcal: MEAL.R1.kcal + MEAL.R2S.kcal, prot: MEAL.R1.prot + MEAL.R2S.prot };
@@ -136,14 +142,15 @@ function buildPlan(s, cfg = S.cfg) {
   add('wake', 360, 15, 'faith', 'Réveil, wuḍūʾ, qiyām', ['Deux rakʿa au moins, puis le witr si tu ne l’as pas fait', '100 istighfār', 'Le dernier tiers de la nuit : le moment où les invocations sont exaucées'], 'fixed', { sunnah: 'qiyam' });
   add('weigh', 375, 5, 'body', 'Pesée à jeun', ['Après les toilettes, avant de boire', 'Note-la ici : l’analyse arrive tout de suite'], 'fixed', { weigh: true });
   if (P.checks.includes(s)) add('check', 380, 10, 'body', 'Point de contrôle', [CHECKS_INFO, 'Prise de sang : testostérone totale et libre (pas en plein jeûne à l’eau)'], 'fixed', { check: true });
-  if (dt.k === 'sfast') add('suhur', 380, 25, 'food', 'Suḥūr, repas 1', MEAL.R1.items.concat(['Termine avant le fajr (' + hm(pr.fajr) + ')']), 'fixed', { meal: 'R1' });
+  if (dt.k === 'sfast') add('suhur', 380, 25, 'food', 'Suḥūr, repas 1', MEAL.R1.items.concat(['Termine avant le fajr (' + hm(pr.fajr) + ')']), 'fixed', { meal: 'R1', recipe: 'r1' });
   else add('tea', 380, 20, dt.k === 'water' ? 'food' : 'faith', dt.k === 'water' ? 'Café noir ou thé vert, une page de Coran' : 'Thé vert, une page de Coran', dt.k === 'water' ? MEAL.WATER.items : ['Lis une page, puis son explication', 'Le thé vert apporte caféine et L-théanine : vigilance calme'], 'fixed', { sunnah: 'quran' });
   add('fajr', pr.fajr, 20, 'faith', 'Fajr et sa sunna', ['Deux rakʿa de sunna avant', 'Adhkār du matin, sayyid al-istighfār, invocation du rizq'], 'prayer', { prayer: 'fajr' });
   const gymT = Math.max(440, Math.ceil((pr.fajr + 25) / 5) * 5);
-  if (g) add('gym', gymT, 75, 'sport', g.title, g.detail, 'fixed', { gym: true });
-  const m1 = g ? gymT + 80 : 525;
-  if (dt.k === 'seat') add('meal1', m1, 20, 'food', 'Repas 1', MEAL.R1.items, 'fixed', { meal: 'R1' });
-  else if (dt.k === 'refeed' || dt.k === 'refeedS') { const m = (dt.k === 'refeed' ? REFEED : REFEEDS)[dt.n - 1]; add('meal1', m1, 20, 'food', 'Reprise, repas 1', (m.full ? MEAL.R1.items : m.items).concat(['Créatine 5 g']), 'fixed', { meal: m.full ? 'R1' : 'refeed' }); }
+  if (g) add('gym', gymT, g.min || 75, 'sport', g.title, g.detail, 'fixed', { gym: true });
+  const m1 = g ? gymT + (g.min || 75) + 5 : 525;
+  const rfR = (k, n) => (k === 'refeed' ? [null, 'broth', 'rf2', 'rf3', 'rf4'][n - 1] : n === 1 ? 'rfs1' : null);
+  if (dt.k === 'seat') add('meal1', m1, 20, 'food', 'Repas 1', MEAL.R1.items, 'fixed', { meal: 'R1', recipe: 'r1' });
+  else if (dt.k === 'refeed' || dt.k === 'refeedS') { const m = (dt.k === 'refeed' ? REFEED : REFEEDS)[dt.n - 1]; add('meal1', m1, 20, 'food', 'Reprise, repas 1', (m.full ? MEAL.R1.items : m.items).concat(['Créatine 5 g']), 'fixed', { meal: m.full ? 'R1' : 'refeed', recipe: m.full ? 'r1' : rfR(dt.k, dt.n) }); }
   else if (dt.k === 'water') add('meal1', m1, 5, 'food', 'Eau, sel, créatine', MEAL.WATER.items, 'fixed', { meal: 'water' });
   add('dhuhr', pr.dhuhr, 30, 'faith', 'Dhuhr, sunna, sieste', ['4 rakʿa de sunna avant, 2 après', 'Sieste de 15 à 20 minutes'], 'prayer', { prayer: 'dhuhr' });
   add('asr', pr.asr, 15, 'faith', 'ʿAṣr, adhkār du soir', ['Adhkār du soir et sayyid al-istighfār'], 'prayer', { prayer: 'asr' });
@@ -153,9 +160,10 @@ function buildPlan(s, cfg = S.cfg) {
   const cT = Math.max(1140, Math.ceil((pr.isha + 20) / 5) * 5);
   if (c) add('cardio', cT, c.dur + 10, 'sport', c.title, c.detail, 'fixed', { cardio: true, walk: !!c.walk });
   const m2 = c ? Math.max(1215, cT + c.dur + 15) : 1215;
-  if (dt.k === 'seat') add('meal2', m2, 20, 'food', 'Repas 2', MEAL.R2.items, 'fixed', { meal: 'R2' });
-  else if (dt.k === 'sfast') add('meal2', m2, 20, 'food', 'Repas 2, sans les sardines', MEAL.R2S.items, 'fixed', { meal: 'R2S' });
-  else if (dt.k === 'refeed' || dt.k === 'refeedS') { const m = (dt.k === 'refeed' ? REFEED : REFEEDS)[dt.n - 1]; add('meal2', m2, 20, 'food', 'Reprise, repas 2', m.full ? MEAL.R2.items : m.items, 'fixed', { meal: m.full ? 'R2' : 'refeed' }); }
+  if (dt.k === 'seat') add('meal2', m2, 20, 'food', 'Repas 2', MEAL.R2.items, 'fixed', { meal: 'R2', recipe: 'r2' });
+  else if (dt.k === 'sfast') add('meal2', m2, 20, 'food', 'Repas 2, sans les sardines', MEAL.R2S.items, 'fixed', { meal: 'R2S', recipe: 'r2s' });
+  else if (dt.k === 'refeed' || dt.k === 'refeedS') { const m = (dt.k === 'refeed' ? REFEED : REFEEDS)[dt.n - 1]; add('meal2', m2, 20, 'food', 'Reprise, repas 2', m.full ? MEAL.R2.items : m.items, 'fixed', { meal: m.full ? 'R2' : 'refeed', recipe: m.full ? 'r2' : rfR(dt.k, dt.n) }); }
+  for (const f of foodItems(s, pr)) items.push(f);
   add('recap', 1380, 15, 'life', 'Bilan du jour', ['L’analyse du soir arrive ici', 'Choisis ta correction pour demain']);
   add('night', 1395, 15, 'faith', 'Al-Mulk, Āyat al-Kursī, les 3 dernières sourates', ['Téléphone hors de la chambre'], 'fixed', { sunnah: 'mulk' });
   add('sleep', 1440, 0, 'sleep', 'Coucher', [], 'marker');
@@ -221,7 +229,8 @@ function fastInfo(ms = Date.now()) {
   for (const ph of ['fast1', 'fast2']) {
     const r = P[ph]; if (t < r[0] || t > r[1]) continue;
     const cfgStart = S.cfg.fasts && S.cfg.fasts[ph];
-    const start = cfgStart ? Date.parse(cfgStart) : parisMs(addD(r[0], -1), 21 * 60);
+    const start = cfgStart ? Date.parse(cfgStart) : ph === 'fast1' ? parisMs(r[0], 22 * 60) : parisMs(addD(r[0], -1), 21 * 60);
+    if (ms < start) return { upcoming: true, start, water: true, ph };
     return fastState(ms, start, true, ph);
   }
   // Hors jeûne à l'eau : temps depuis la fin du dernier repas prévu.

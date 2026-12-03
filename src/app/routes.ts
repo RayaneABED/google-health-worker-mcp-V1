@@ -13,6 +13,7 @@
 //   GET    /api/:key/dashboard             Fitbit / Google Health snapshot
 //   GET    /api/:key/route/:id             GPS track of one Fitbit exercise (TCX)
 //   GET    /api/:key/hr?from=…&to=…        watch heart rate during a window (≤ 6 h)
+//   GET    /api/:key/hrday?date=…          heart rate minute by minute for one day
 //   POST   /api/:key/ai                    { prompt, tier } → Claude (needs ANTHROPIC_API_KEY)
 //
 // `key` is derived from MCP_SHARED_SECRET (see appKey), so the app link never
@@ -52,7 +53,7 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   'font-src https://fonts.gstatic.com data:',
-  "img-src 'self' data: blob: https://*.basemaps.cartocdn.com",
+  "img-src 'self' data: blob: https://tile.openstreetmap.org",
   "connect-src 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
@@ -249,6 +250,56 @@ export function registerAppRoutes(app: Hono<{ Bindings: Env }>): void {
     }
   });
 
+  app.get('/api/:key/hrday', async (c) => {
+    const date = c.req.query('date') ?? '';
+    const today = parisToday();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today)
+      return c.json({ error: 'bad_request' }, 400);
+    const cacheKey = `app_hrday:${date}`;
+    if (c.req.query('fresh') !== '1') {
+      const hit = await c.env.CACHE.get(cacheKey);
+      if (hit) return c.body(hit, 200, { 'Content-Type': 'application/json' });
+    }
+    const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+    const start = Date.UTC(y, m - 1, d) - parisOffsetSec(y, m, d) * 1000;
+    const next = new Date(Date.UTC(y, m - 1, d + 1));
+    const end =
+      Date.UTC(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate()) -
+      parisOffsetSec(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate()) * 1000;
+    const client = new GoogleClient(c.env);
+    const roll = (a: number, b: number, win: string) =>
+      client.requestJson(HrRollup, {
+        path: '/v4/users/me/dataTypes/heart-rate/dataPoints:rollUp',
+        method: 'POST',
+        json: {
+          range: { startTime: new Date(a).toISOString(), endTime: new Date(b).toISOString() },
+          windowSize: win,
+        },
+      });
+    try {
+      const step = (end - start) / 4;
+      const parts = await Promise.all(
+        [0, 1, 2, 3].map(async (i) => {
+          const a = start + i * step;
+          const b = Math.min(start + (i + 1) * step, Math.max(start, Date.now()));
+          if (b <= a) return [];
+          try {
+            return (await roll(a, b, '60s')).rollupDataPoints ?? [];
+          } catch {
+            return (await roll(a, b, '120s')).rollupDataPoints ?? [];
+          }
+        }),
+      );
+      const points = hrMinutes(parts.flat(), start);
+      const text = JSON.stringify({ date, start: new Date(start).toISOString(), points });
+      await c.env.CACHE.put(cacheKey, text, { expirationTtl: date < today ? 86_400 : 120 });
+      return c.body(text, 200, { 'Content-Type': 'application/json' });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return c.json({ error: 'google_error', message: message.slice(0, 200) }, 502);
+    }
+  });
+
   app.post('/api/:key/ai', async (c) => {
     const apiKey = c.env.ANTHROPIC_API_KEY;
     if (!apiKey) return c.json({ error: 'ai_disabled' }, 501);
@@ -311,6 +362,33 @@ export function compactTrack(id: string, xml: string) {
 }
 
 const HrList = z.object({ dataPoints: z.array(z.record(z.string(), z.unknown())).optional() });
+const HrRollup = z.object({
+  rollupDataPoints: z.array(z.record(z.string(), z.unknown())).optional(),
+});
+
+/** Rolled-up heart rate as [minute of the day, average, min, max], sorted. */
+export function hrMinutes(
+  points: Rec[],
+  dayStart: number,
+): Array<[number, number, number, number]> {
+  const out: Array<[number, number, number, number]> = [];
+  for (const p of points) {
+    const hr = rec(p.heartRate) ? p.heartRate : undefined;
+    const t = typeof p.startTime === 'string' ? Date.parse(p.startTime) : Number.NaN;
+    if (!hr || !Number.isFinite(t)) continue;
+    const avg = n(hr.beatsPerMinuteAvg);
+    if (!(avg > 0)) continue;
+    const lo = n(hr.beatsPerMinuteMin);
+    const hi = n(hr.beatsPerMinuteMax);
+    out.push([
+      Math.round((t - dayStart) / 60_000),
+      Math.round(avg),
+      Number.isFinite(lo) ? lo : Math.round(avg),
+      Number.isFinite(hi) ? hi : Math.round(avg),
+    ]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
 
 type Rec = Record<string, unknown>;
 const rec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { APP_ASSETS, APP_HTML } from '../../src/app/page';
-import { appKey, hrWindow, registerAppRoutes, sampleMs } from '../../src/app/routes';
+import { appKey, hrMinutes, hrWindow, registerAppRoutes, sampleMs } from '../../src/app/routes';
 import { handleStoreRequest } from '../../src/app/store';
 import type { Env } from '../../src/env';
 import { memStorage } from '../helpers/mem-storage';
@@ -110,7 +110,7 @@ describe('phone app routes', () => {
     const csp = res.headers.get('content-security-policy') ?? '';
     expect(csp).toContain("script-src 'self'");
     expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
-    expect(csp).toContain('basemaps.cartocdn.com');
+    expect(csp).toContain('tile.openstreetmap.org');
     expect(res.headers.get('permissions-policy')).toContain('geolocation=(self)');
     const html = await res.text();
     const js = /\/app\/assets\/(app-[0-9a-f]{10}\.js)/.exec(html)?.[1];
@@ -162,5 +162,28 @@ describe('phone app routes', () => {
       [300, 130],
       [600, 120],
     ]);
+  });
+
+  it('turns heart-rate rollups into minutes of the day', () => {
+    const start = Date.parse('2026-12-01T23:00:00Z');
+    const pts = [
+      {
+        startTime: '2026-12-02T21:33:00Z',
+        heartRate: { beatsPerMinuteAvg: 70.79, beatsPerMinuteMax: 79, beatsPerMinuteMin: 67 },
+      },
+      { startTime: '2026-12-01T23:01:00Z', heartRate: { beatsPerMinuteAvg: 58.2 } },
+      { startTime: '2026-12-02T00:00:00Z', heartRate: {} },
+    ];
+    expect(hrMinutes(pts, start)).toEqual([
+      [1, 58, 58, 58],
+      [1353, 71, 67, 79],
+    ]);
+  });
+
+  it('refuses a heart-rate day in the future or badly written', async () => {
+    const { req } = setup();
+    const key = await appKey('test-shared-secret');
+    expect((await req(`/api/${key}/hrday?date=2099-01-01`)).status).toBe(400);
+    expect((await req(`/api/${key}/hrday?date=hier`)).status).toBe(400);
   });
 });

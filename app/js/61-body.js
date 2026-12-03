@@ -118,7 +118,8 @@ PAGES.signals = (p) => {
 PAGES.fast = () => {
   const f = fastInfo(), I = INFO.fast, dt = dayType(today());
   let h = '<div class="pgh"><h1>Le jeûne</h1><div class="sub">' + esc(f && f.water ? 'Jeûne à l’eau, jour ' + dt.n + ' sur ' + dt.of : 'Heures depuis ton dernier repas') + '</div></div>';
-  if (f && !f.eating) {
+  if (f && f.upcoming) h += '<p class="lead" style="color:var(--ink)">Le jeûne commence ' + (dateOf(f.start) === today() ? 'aujourd’hui' : 'le ' + dShort(dateOf(f.start))) + ' à ' + hm(minOf(f.start)) + '.</p>';
+  else if (f && !f.eating) {
     h += '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 2px 0"><div class="hero" style="color:var(--c-fast)">' + Math.floor(f.hours) + '<small>h ' + pad(Math.floor((f.hours % 1) * 60)) + '</small></div><div class="small mut" style="text-align:right">depuis le<br>' + esc(new Date(f.start).toLocaleString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</div></div>';
   } else if (f && f.eating) h += '<p class="lead">Tu es dans ton créneau de repas.</p>';
   let tl = '';

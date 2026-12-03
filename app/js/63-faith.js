@@ -88,11 +88,18 @@ PAGES.lesson = (p) => {
   const all = allLessons(), idx = all.findIndex((l) => l.id === p.id), l = all[idx]; if (!l) return { title: 'Leçon', body: '' };
   const dm = doneMap(), m = l.mod, j = m.lessons.findIndex((x) => x.id === l.id), nxt = all[idx + 1];
   let h = '<div class="pgh"><div class="sub" style="margin:0 0 6px">' + esc(m.t) + ', leçon ' + (j + 1) + ' sur ' + m.lessons.length + '</div><h1>' + esc(l.t) + '</h1></div>';
-  h += pane(ulist(l.p, 'var(--c-faith)').replace('class="ls"', 'class="ls" style="gap:14px;font-size:15.5px;line-height:1.6"'), '', 1);
-  h += pane(ph('Les preuves') + l.ev.map((q) => '<div class="quote">' + esc(q) + '</div>').join(''), '', 2);
-  h += pane(ph('À faire aujourd’hui') + '<p class="prose">' + esc(l.a) + '</p>', '', 3);
+  const D = DEEP[l.id];
+  h += pane(ph('L’essentiel') + ulist(l.p, 'var(--c-faith)').replace('class="ls"', 'class="ls" style="gap:14px;font-size:15.5px;line-height:1.6"'), '', 1);
+  if (D) {
+    const words = [...D.x, ...D.now, ...D.cons].join(' ').split(/\s+/).length;
+    h += pane(ph('L’explication', '<span class="xs dim">' + Math.max(2, Math.round(words / 200)) + ' min de lecture</span>') + '<div class="deep">' + D.x.map((t) => '<p class="prose">' + esc(t) + '</p>').join('') + '</div>', '', 2);
+    h += pane(ph('Dans ta vie, aujourd’hui') + '<ul class="ls nowl" style="--c:var(--c-faith)">' + D.now.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>', '', 3);
+    h += pane(ph('Ce que ça coûte') + '<ul class="ls cons">' + D.cons.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>', 'gravity', 4);
+  }
+  h += pane(ph('Les preuves') + l.ev.map((q) => '<div class="quote">' + esc(q) + '</div>').join(''), '', 5);
+  h += pane(ph('À faire aujourd’hui') + '<p class="prose">' + esc(l.a) + '</p>', '', 6);
   const shown = S.open.has('ans-' + l.id);
-  h += pane(ph('Vérifie que tu as compris') + '<p class="prose" style="font-weight:500">' + esc(l.q) + '</p>' + (shown ? '<div class="reveal"><p class="prose">' + esc(l.r) + '</p></div>' : '<div class="btns"><button class="btn" data-act="reveal" data-id="' + l.id + '">Voir la réponse</button></div>'), '', 4);
+  h += pane(ph('Vérifie que tu as compris') + '<p class="prose" style="font-weight:500">' + esc(l.q) + '</p>' + (shown ? '<div class="reveal"><p class="prose">' + esc(l.r) + '</p></div>' : '<div class="btns"><button class="btn" data-act="reveal" data-id="' + l.id + '">Voir la réponse</button></div>'), '', 7);
   h += '<div class="btns">' + (dm[l.id] ? '<button class="btn" data-act="lundone" data-id="' + l.id + '">Leçon lue le ' + esc(dShort(dm[l.id])) + '</button>' : '<button class="btn pri" data-act="ldone" data-id="' + l.id + '">' + IC.check + 'Leçon comprise</button>') + (nxt ? '<button class="btn" data-act="lnext" data-id="' + nxt.id + '">Leçon suivante</button>' : '') + '</div>';
   h += '<div style="margin-top:12px">' + askBtn('lesson:' + l.id, 'Poser une question sur cette leçon') + '</div>' + qaBlock('lesson:' + l.id);
   h += '<p class="xs dim" style="margin:16px 4px">Ce parcours résume les textes de l’imam Muḥammad ibn ʿAbd al-Wahhāb et leurs preuves. Pour aller plus loin, étudie-les avec un enseignant de confiance et leurs explications par les savants (Ibn Bāz, Ibn ʿUthaymīn, al-Fawzān).</p>';

@@ -12,6 +12,9 @@ function entryDone(s, e) {
 function shortDesc(e) {
   if (e.kind === 'money') return '';
   if (e.kind === 'task') return dur(e.dur);
+  if (e.shop) return (e.detail || []).length + ' articles, touche pour la liste';
+  if (e.preps) return (e.detail || []).join(', ');
+  if (e.recipe && RECIPES[e.recipe]) return RECIPES[e.recipe].n + ', ' + fmt(RECIPES[e.recipe].kcal) + ' kcal';
   if (e.meal && MEAL[e.meal]) return 'Environ ' + fmt(MEAL[e.meal].kcal) + ' kcal, ' + MEAL[e.meal].prot + ' g de protéines';
   if (e.gym) { const g = gymPlan(S.view); return g ? (g.blocks.length ? g.it.txt : g.detail[0]) : ''; }
   if (e.kind === 'prayer') return Array.isArray(e.detail) ? e.detail[0] : '';
@@ -27,8 +30,10 @@ VIEWS.jour = () => {
   if (isT) h += fastCard();
   const line = dayLine(s);
   if (isT) h += nowCard(s, line);
+  h += foodCard(s);
   h += signalsCard(s);
   h += activityCard(s);
+  if (s <= today()) h += heartCard(s);
   h += '<div class="tiles rise" style="--i:4">' + metricTile('hrv') + metricTile('rhr') + metricTile('sleep') + weightTile(s) + '</div>';
   h += fitNote();
   if (isT) { const dp = dailyPoint(); h += pane('<div class="ph"><h2>À savoir aujourd’hui</h2>' + moreBtn('Comprendre', 'data-act="open" data-p="metric" data-id="' + dp.id + '"') + '</div><p class="small mut" style="margin-bottom:4px">' + esc(dp.title) + '</p><p class="lead" style="color:var(--ink)">' + esc(dp.text) + '</p>', '', 5); }
@@ -54,7 +59,9 @@ ACT.prayer = (b) => { const k = b.dataset.k, s = S.view, on = !prayedMap(s)[k]; 
 ACT.day = (b) => { const n = Number(b.dataset.n); transition(() => { S.view = n === 0 ? today() : addD(S.view, n); renderTab(true); }); };
 
 function fastCard() {
-  const f = fastInfo(); if (!f || f.eating || (!f.water && f.hours < 12)) return '';
+  const f = fastInfo(); if (!f || f.eating) return '';
+  if (f.upcoming) return pane('<button class="fastbar" data-act="open" data-p="fast" style="width:100%;text-align:left">' + ring(0, 'var(--c-fast)', 58, 6, '<b style="font-size:13px">' + hm(minOf(f.start)) + '</b>') + '<div style="flex:1"><div class="small mut">Jeûne à l’eau</div><div style="font-size:17px;font-weight:600;line-height:1.25;margin-top:2px">Commence à ' + hm(minOf(f.start)) + '</div><div class="small dim" style="margin-top:3px">Dernier repas avant : protéines, légumes, beaucoup d’eau</div></div></button>', 'tight', 2);
+  if (!f.water && f.hours < 12) return '';
   const frac = f.next ? (f.hours - f.stage.h) / (f.next.h - f.stage.h) : 1;
   return pane('<button class="fastbar" data-act="open" data-p="fast" style="width:100%;text-align:left">' + ring(frac, 'var(--c-fast)', 58, 6, '<b style="font-size:15px">' + Math.floor(f.hours) + ' h</b>') + '<div style="flex:1"><div class="small mut">' + (f.water ? 'Jeûne à l’eau' : 'Jeûne en cours') + '</div><div style="font-size:17px;font-weight:600;line-height:1.25;margin-top:2px">' + esc(f.stage.name) + '</div>' + (f.next ? '<div class="small dim" style="margin-top:3px">Palier suivant dans ' + esc(dur(f.nextIn * 60)) + ' : ' + esc(f.next.name.toLowerCase()) + '</div>' : '') + '</div><svg class="chev" viewBox="0 0 24 24" style="width:18px;height:18px;color:var(--ink3)"><path d="M9 6l6 6-6 6"/></svg></button>', 'tight', 2);
 }
@@ -156,6 +163,9 @@ ACT.prayer2 = (b) => { const k = b.dataset.k, s = S.view, on = !prayedMap(s)[k];
 ACT.item = (b) => {
   const s = S.view, e = dayLine(s).entries.find((x) => x.id === b.dataset.id); if (!e) return;
   if (e.kind === 'task') return sheetTask(e.id);
+  if (e.shop) return ACT.shop();
+  if (e.recipe && RECIPES[e.recipe]) return openPage({ p: 'recipe', id: e.recipe });
+  if (e.gym) { S.sel.sport = 'salle'; return go('sport'); }
   if (e.weigh) return sheetWeight();
   if (e.check) return sheetWeight(true);
   const done = entryDone(s, e), c = CATC[e.cat];
@@ -169,6 +179,7 @@ ACT.item = (b) => {
   const det = Array.isArray(e.detail) ? e.detail : e.detail ? [e.detail] : [];
   if (det.length) h += '<h3>Au programme</h3>' + ulist(det, c);
   if (e.meal && MEAL[e.meal]) h += '<p class="small mut" style="margin-top:12px">Environ ' + fmt(MEAL[e.meal].kcal) + ' kcal et ' + MEAL[e.meal].prot + ' g de protéines.</p>';
+  if (e.preps) h += '<div class="rows" style="margin-top:8px">' + e.preps.map((k) => '<button class="row" data-act="recipe" data-id="' + k + '"><span class="mealpic">' + plateSvg(RECIPES[k].plate) + '</span><span class="tx"><span class="tt">' + esc(RECIPES[k].n) + '</span><span class="ds">' + esc(RECIPES[k].time) + '</span></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>').join('') + '</div>';
   if (e.sunnah && SUNNAH[e.sunnah]) { const sn = SUNNAH[e.sunnah]; h += '<h3>Pourquoi</h3><p class="prose">' + esc(sn.benefit) + '</p><div class="btns" style="margin-top:10px"><button class="btn" data-act="sunnah" data-k="' + e.sunnah + '">' + IC.book + 'Les preuves</button></div>'; }
   let btns = '<button class="btn ' + (done ? '' : 'pri') + '" data-act="chk" data-id="' + esc(e.id) + '">' + (done ? 'Fait' : IC.check + 'Marquer fait') + '</button>';
   if (e.gym) btns = '<button class="btn pri" data-act="gymopen">Ouvrir la séance</button>' + btns.replace(' pri', '');
