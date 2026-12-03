@@ -15,6 +15,7 @@ function applyState(st) {
   }
   for (const [id, r] of Object.entries(runs)) { const old = S.runs[id]; if (old && old.points && !r.points) r.points = old.points; }
   Object.assign(S, { days, tasks, runs, questions, progress, cfg, ai: !!(st && st.ai), loadedAt: Date.now() });
+  serCache.clear();
 }
 async function loadState() { const st = await api('GET', '/state'); applyState(st); LS.set('state', st); return st; }
 const FERR = { offline: 'pas de connexion internet.', unauthorized: 'lien de l’app invalide.', not_connected: 'connexion Google à refaire : Programme, puis Réglages.', google_error: 'Google ne répond pas, réessaie dans un instant.', bad_payload: 'réponse inattendue du serveur.' };

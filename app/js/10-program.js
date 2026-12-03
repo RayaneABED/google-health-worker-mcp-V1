@@ -42,27 +42,46 @@ function nextPrayer() {
 }
 
 // ---------- le programme ----------
+// Tout part du début du jeûne : le 2 déc. à 22:00 (Paris). Les phases se recalculent
+// si un jeûne commence ou se termine à une autre heure (réglage ou rupture anticipée).
 const P = {
-  start: '2026-12-02', end: '2027-01-31',
-  fast1: ['2026-12-02', '2026-12-11'], re1: ['2026-12-12', '2026-12-16'], s1: ['2026-12-17', '2027-01-02'],
-  fast2: ['2027-01-03', '2027-01-07'], re2: ['2027-01-08', '2027-01-09'], s2: ['2027-01-10', '2027-01-31'],
-  gymStart: '2026-12-03',
-  checks: ['2026-12-02', '2026-12-17', '2027-01-02', '2027-01-17', '2027-01-31'],
+  start: '2026-12-02', end: '2027-01-31', gymStart: '2026-12-03',
+  fast1Start: ['2026-12-02', 1320], fast1H: 240, re1N: 5,
+  fast2Start: ['2027-01-02', 1320], fast2H: 120, re2N: 2,
   white: ['2026-12-23', '2026-12-24', '2026-12-25'], ramadan: '2027-02-08',
 };
+let CAL = null, CALK = '';
+function cal() {
+  const cf = S.cfg || {}, f = cf.fasts || {}, b = cf.fastEnd || {}, key = JSON.stringify([f, b]);
+  if (CAL && CALK === key) return CAL;
+  const f1s = f.fast1 ? Date.parse(f.fast1) : parisMs(P.fast1Start[0], P.fast1Start[1]), f1e = b.fast1 ? Date.parse(b.fast1) : f1s + P.fast1H * 3.6e6;
+  const f2s = f.fast2 ? Date.parse(f.fast2) : parisMs(P.fast2Start[0], P.fast2Start[1]), f2e = b.fast2 ? Date.parse(b.fast2) : f2s + P.fast2H * 3.6e6;
+  // Le jour de la rupture reste un jour de jeûne si elle a lieu le soir (après 18:00).
+  const lastWater = (e) => (minOf(e) >= 1080 ? dateOf(e) : addD(dateOf(e), -1));
+  const fast1 = [addD(dateOf(f1s), 1), lastWater(f1e)], re1 = [addD(fast1[1], 1), addD(fast1[1], P.re1N)];
+  const fast2 = [addD(dateOf(f2s), 1), lastWater(f2e)], s1 = [addD(re1[1], 1), addD(fast2[0], -1)];
+  const re2 = [addD(fast2[1], 1), addD(fast2[1], P.re2N)], s2 = [addD(re2[1], 1), P.end];
+  CAL = { f1s, f1e, f2s, f2e, fast1, re1, s1, fast2, re2, s2, checks: [P.start, s1[0], s1[1], '2027-01-17', P.end] };
+  CALK = key;
+  for (const ph of PHASES) { const r = CAL[ph.id]; if (r) { ph.from = ph.id === 'fast1' ? P.start : r[0]; ph.to = r[1]; } }
+  return CAL;
+}
+for (const k of ['fast1', 're1', 's1', 'fast2', 're2', 's2', 'checks']) Object.defineProperty(P, k, { get: () => cal()[k], enumerable: true });
 const inR = (s, r) => s >= r[0] && s <= r[1];
 const progDays = () => diff(P.start, P.end) + 1;
 function dayType(s) {
+  const C = cal();
   if (s < P.start) return { k: 'avant', label: 'Avant le programme', ph: null };
-  if (inR(s, P.fast1)) return { k: 'water', n: diff(P.fast1[0], s) + 1, of: 10, label: 'Jeûne à l’eau', ph: 'fast1', end: P.fast1[1] };
-  if (inR(s, P.re1)) return { k: 'refeed', n: diff(P.re1[0], s) + 1, of: 5, label: 'Reprise', ph: 're1' };
-  if (inR(s, P.s1)) { const f = dow(s) === 1 || dow(s) === 4 || P.white.includes(s); return { k: f ? 'sfast' : 'seat', label: 'Sèche 1', ph: 's1', why: P.white.includes(s) ? 'jour blanc' : f ? (dow(s) === 1 ? 'lundi' : 'jeudi') : '' }; }
-  if (inR(s, P.fast2)) return { k: 'water', n: diff(P.fast2[0], s) + 1, of: 5, label: 'Jeûne à l’eau n° 2', ph: 'fast2', end: P.fast2[1] };
-  if (inR(s, P.re2)) return { k: 'refeedS', n: diff(P.re2[0], s) + 1, of: 2, label: 'Reprise courte', ph: 're2' };
-  if (inR(s, P.s2)) { const f = diff(P.s2[0], s) % 2 === 1; return { k: f ? 'sfast' : 'seat', label: 'Sèche 2', ph: 's2', why: f ? 'jeûne de Dāwūd' : '' }; }
+  if (s < C.fast1[0]) return { k: 'eve', label: 'Dernier repas, jeûne à ' + hm(minOf(C.f1s)), ph: 'fast1' };
+  if (inR(s, C.fast1)) return { k: 'water', n: diff(C.fast1[0], s) + 1, of: Math.round(P.fast1H / 24), label: 'Jeûne à l’eau', ph: 'fast1', endMs: C.f1e, last: s === C.fast1[1] };
+  if (inR(s, C.re1)) return { k: 'refeed', n: diff(C.re1[0], s) + 1, of: P.re1N, label: 'Reprise', ph: 're1' };
+  if (inR(s, C.s1)) { const f = dow(s) === 1 || dow(s) === 4 || P.white.includes(s); return { k: f ? 'sfast' : 'seat', label: 'Sèche 1', ph: 's1', why: P.white.includes(s) ? 'jour blanc' : f ? (dow(s) === 1 ? 'lundi' : 'jeudi') : '' }; }
+  if (inR(s, C.fast2)) return { k: 'water', n: diff(C.fast2[0], s) + 1, of: Math.round(P.fast2H / 24), label: 'Jeûne à l’eau n° 2', ph: 'fast2', endMs: C.f2e, last: s === C.fast2[1] };
+  if (inR(s, C.re2)) return { k: 'refeedS', n: diff(C.re2[0], s) + 1, of: P.re2N, label: 'Reprise courte', ph: 're2' };
+  if (inR(s, C.s2)) { const f = diff(C.s2[0], s) % 2 === 1; return { k: f ? 'sfast' : 'seat', label: 'Sèche 2', ph: 's2', why: f ? 'jeûne de Dāwūd' : '' }; }
   return { k: 'apres', label: 'Programme terminé', ph: null };
 }
-const phaseOf = (s) => PHASES.find((p) => s >= p.from && s <= p.to) || null;
+const phaseOf = (s) => (cal(), PHASES.find((p) => s >= p.from && s <= p.to) || null);
 /** Libellé court de la journée : « Jeûne à l’eau, jour 3 sur 10 ». */
 function dayLabel(s) {
   const dt = dayType(s);
@@ -71,50 +90,20 @@ function dayLabel(s) {
   if (dt.k === 'seat') return dt.label + ', deux repas';
   return dt.label;
 }
-function intensity(s) {
-  if (s < P.gymStart) return null;
-  if (inR(s, P.fast1) || inR(s, P.re1) || inR(s, P.fast2) || inR(s, P.re2)) return { k: 'light', txt: 'Bloc force seulement : 2 séries, charge modérée' };
-  if (s <= '2026-12-22') return { k: 'rir2', txt: 'Séance complète : arrête-toi 2 répétitions avant l’échec' };
-  return { k: 'fail', txt: 'Séance complète : échec sur la dernière série, rest-pause, demi-répétitions étirées' };
-}
-const SPLIT = {
-  push: { n: 'poussée', power: ['Lancers de médecine-ball 3 × 5', 'Pompes explosives 3 × 5'], force: 'Développé couché', muscle: ['Développé incliné haltères', 'Extension triceps au-dessus de la tête', 'Élévations latérales'], kaatsu: 'Extensions triceps' },
-  pull: { n: 'tirage', power: ['Swings kettlebell 3 × 5', 'Slams 3 × 5'], force: 'Soulevé de terre barre hexagonale', muscle: ['Tractions', 'Rowing', 'Pull-over'], kaatsu: 'Curls' },
-  legs: { n: 'jambes', power: ['Sauts sur box basse 3 × 5'], force: 'Squat', muscle: ['Fentes bulgares', 'Leg curl assis', 'Mollets'], kaatsu: 'Leg extension' },
-};
-const MAIN = ['Développé couché', 'Soulevé de terre barre hexagonale', 'Squat'];
-const splitOf = (s) => [null, 'push', 'pull', 'legs', 'push', 'pull', 'legs'][dow(s)];
 function gymPlan(s) {
   const se = sessionFor(s); if (!se) return null;
-  const nEx = se.items.filter((i) => !i.w).length;
-  return { title: se.key === 'mob' ? 'Mobilité et gainage' : 'Séance ' + se.n.charAt(0).toLowerCase() + se.n.slice(1), name: se.n, se, min: se.min, it: { k: se.mode, txt: MODES[se.mode].n + ', ' + se.focus.toLowerCase() }, detail: [se.focus, nEx + ' exercices, environ ' + se.min + ' minutes', MODES[se.mode].n + ' : ' + MODES[se.mode].txt], blocks: se.items };
-}
-function gymPlanOld(s) {
-  const it = intensity(s); if (!it) return null; const sp = splitOf(s);
-  if (!sp) return { title: 'Mobilité et marche KAATSU', name: 'récupération', it, blocks: [], detail: ['20 minutes de mobilité', 'Marche avec les élastiques KAATSU en haut des bras ou des cuisses'] };
-  const X = SPLIT[sp];
-  if (it.k === 'light') return { title: 'Séance ' + X.n + ' (force)', name: X.n, it, detail: [it.txt, X.force + ' : 2 séries de 5, technique propre'], blocks: [{ n: 'Force', ex: [X.force], sets: 2, reps: '5' }] };
-  return {
-    title: 'Séance ' + X.n, name: X.n, it,
-    detail: [it.txt, 'Puissance : ' + X.power.join(', '), 'Force : ' + X.force + ', 5 × 3 à 5', 'Muscle : ' + X.muscle.join(', ') + ', 3 × 8 à 12', 'KAATSU : ' + X.kaatsu + ', 30-15-15-15'],
-    blocks: [{ n: 'Puissance', txt: X.power }, { n: 'Force', ex: [X.force], sets: 5, reps: '3 à 5' }, { n: 'Muscle', ex: X.muscle, sets: 3, reps: '8 à 12' }, { n: 'KAATSU', ex: [X.kaatsu], sets: 4, reps: '30, 15, 15, 15' }],
-  };
-}
-function cardioPlan(s) {
-  if (s < P.gymStart) return null; const t = dayType(s).k;
-  if (t === 'water' || t === 'refeed' || t === 'refeedS') return { title: 'Marche 60 min', detail: ['Allure facile : tu peux parler', 'Puis douche froide'], dur: 60, walk: true };
-  const d = dow(s);
-  if (d === 0) return { title: 'Marche lestée 90 min', detail: ['Sac de 10 kg', 'Puis douche froide'], dur: 90, walk: true };
-  if (d === 3 || d === 6) return { title: 'Marche en pente 45 min', detail: ['Tapis incliné à 10–12 %', 'Puis douche froide'], dur: 45 };
-  return { title: 'Cardio : 2 Tabata', detail: ['10 min d’échauffement', '2 × (8 × 20 s à fond, 10 s de repos), vélo ou rameur', 'Puis douche froide'], dur: 35 };
+  const nEx = se.items.filter((i) => !i.w).length, g = gymSeq(s);
+  const title = se.key === 'mob' ? 'Salle : mobilité et gainage' : 'Salle : ' + low1(se.n);
+  const detail = [se.focus, nEx + ' exercices, environ ' + se.min + ' minutes', MODES[se.mode].n + ' : ' + MODES[se.mode].txt];
+  if (g.carried) detail.unshift('Séance non faite le ' + dShort(g.carried) + ' : elle passe aujourd’hui, tout le calendrier recule d’un jour.');
+  return { title, name: se.n, se, min: se.min, carried: g.carried, it: { k: se.mode, txt: MODES[se.mode].n + ', ' + se.focus.toLowerCase() }, detail, blocks: se.items };
 }
 
 // Repas fixes : contenu, calories et protéines estimées.
 const MEAL = {
   R1: { items: ['6 œufs durs', '250 g de fromage blanc 0 %', '1 concombre et 1 c. à s. de vinaigre de cidre', 'Un morceau de gingembre', 'Créatine 5 g'], kcal: 565, prot: 58 },
-  R2: { items: ['500 g de poulet cuit', '1 boîte de sardines ou de maquereau', '400 g de légumes verts', 'Vinaigre, piment, ail, gingembre', '250 g de fromage blanc et cannelle'], kcal: 1245, prot: 203 },
-  R2S: { items: ['500 g de poulet cuit', '400 g de légumes verts', 'Vinaigre, piment, ail, gingembre', '250 g de fromage blanc et cannelle'], kcal: 1045, prot: 183 },
-  WATER: { items: ['Eau : environ 3,5 L, et 1/4 de cuillère à café de sel 4 fois dans la journée', 'Café noir, thé vert ou tisane de gingembre, sans sucre', 'Créatine 5 g', 'Vitamine B1, potassium, magnésium : selon ton médecin'], kcal: 0, prot: 0 },
+  R2: { items: ['500 g de poulet cuit', '1 boîte de sardines ou de maquereau', '400 g de légumes verts', 'Vinaigre, piment, ail, gingembre', '100 g de kimchi, si tu en trouves', '250 g de fromage blanc et cannelle'], kcal: 1260, prot: 205 },
+  R2S: { items: ['500 g de poulet cuit', '400 g de légumes verts', 'Vinaigre, piment, ail, gingembre', '100 g de kimchi, si tu en trouves', '250 g de fromage blanc et cannelle'], kcal: 1060, prot: 185 },
 };
 const REFEED = [
   { items: ['Bouillon de poulet salé, 2 à 3 bols'], kcal: 120, prot: 10 },
@@ -137,13 +126,16 @@ function intake(s) {
 
 const CATC = { faith: 'var(--c-faith)', sport: 'var(--c-sport)', food: 'var(--c-food)', body: 'var(--c-body)', life: 'var(--c-life)', sleep: 'var(--c-sleep)', task: 'var(--c-task)', money: 'var(--c-money)' };
 function buildPlan(s, cfg = S.cfg) {
-  const pr = prayers(s, cfg), dt = dayType(s), g = gymPlan(s), c = cardioPlan(s), items = [];
+  const pr = prayers(s, cfg), dt = dayType(s), g = gymPlan(s), c = evePlan(s), items = [], water = dt.k === 'water';
   const add = (id, t, dur, cat, title, detail, kind = 'fixed', extra = {}) => items.push({ id, t, dur, cat, title, detail, kind, ...extra });
-  add('wake', 360, 15, 'faith', 'Réveil, wuḍūʾ, qiyām', ['Deux rakʿa au moins, puis le witr si tu ne l’as pas fait', '100 istighfār', 'Le dernier tiers de la nuit : le moment où les invocations sont exaucées'], 'fixed', { sunnah: 'qiyam' });
+  add('wake', 360, 15, 'faith', 'Debout : wuḍūʾ et qiyām', ['Deux rakʿa au moins, puis le witr si tu ne l’as pas fait', '100 istighfār', 'Le dernier tiers de la nuit : le moment où les invocations sont exaucées'], 'fixed', { sunnah: 'qiyam' });
   add('weigh', 375, 5, 'body', 'Pesée à jeun', ['Après les toilettes, avant de boire', 'Note-la ici : l’analyse arrive tout de suite'], 'fixed', { weigh: true });
-  if (P.checks.includes(s)) add('check', 380, 10, 'body', 'Point de contrôle', [CHECKS_INFO, 'Prise de sang : testostérone totale et libre (pas en plein jeûne à l’eau)'], 'fixed', { check: true });
-  if (dt.k === 'sfast') add('suhur', 380, 25, 'food', 'Suḥūr, repas 1', MEAL.R1.items.concat(['Termine avant le fajr (' + hm(pr.fajr) + ')']), 'fixed', { meal: 'R1', recipe: 'r1' });
-  else add('tea', 380, 20, dt.k === 'water' ? 'food' : 'faith', dt.k === 'water' ? 'Café noir ou thé vert, une page de Coran' : 'Thé vert, une page de Coran', dt.k === 'water' ? MEAL.WATER.items : ['Lis une page, puis son explication', 'Le thé vert apporte caféine et L-théanine : vigilance calme'], 'fixed', { sunnah: 'quran' });
+  // Prières non cochées la veille : rattrapage en tête de journée.
+  const qd = s === today() ? qadaFor(s) : [];
+  if (qd.length) add('qada', 380, 5 * qd.length, 'faith', 'Rattrapage : ' + qd.map((k) => PNAME[k]).join(', '), ['Non cochée' + (qd.length > 1 ? 's' : '') + ' hier. Si tu l’as manquée, prie-la maintenant, dans l’ordre, avant le fajr.', '« Celui qui oublie une prière ou s’endort pendant son heure : son expiation est de la prier dès qu’il s’en souvient » (al-Bukhārī, Muslim).', 'Si tu l’as faite sans la cocher : coche-la dans la journée d’hier.'], 'fixed', { qada: qd });
+  if (P.checks.includes(s)) add('check', 385, 10, 'body', 'Point de contrôle', [CHECKS_INFO, 'Prise de sang : testostérone totale et libre (pas en plein jeûne à l’eau)'], 'fixed', { check: true });
+  if (dt.k === 'sfast') add('suhur', 385, 25, 'food', 'Suḥūr, repas 1', MEAL.R1.items.concat(['Termine avant le fajr (' + hm(pr.fajr) + ')']), 'fixed', { meal: 'R1', recipe: 'r1' });
+  else add('tea', 385, 15, 'faith', water ? 'Une page de Coran' : 'Thé vert, une page de Coran', ['Lis une page, puis son explication'], 'fixed', { sunnah: 'quran' });
   add('fajr', pr.fajr, 20, 'faith', 'Fajr et sa sunna', ['Deux rakʿa de sunna avant', 'Adhkār du matin, sayyid al-istighfār, invocation du rizq'], 'prayer', { prayer: 'fajr' });
   const gymT = Math.max(440, Math.ceil((pr.fajr + 25) / 5) * 5);
   if (g) add('gym', gymT, g.min || 75, 'sport', g.title, g.detail, 'fixed', { gym: true });
@@ -151,25 +143,34 @@ function buildPlan(s, cfg = S.cfg) {
   const rfR = (k, n) => (k === 'refeed' ? [null, 'broth', 'rf2', 'rf3', 'rf4'][n - 1] : n === 1 ? 'rfs1' : null);
   if (dt.k === 'seat') add('meal1', m1, 20, 'food', 'Repas 1', MEAL.R1.items, 'fixed', { meal: 'R1', recipe: 'r1' });
   else if (dt.k === 'refeed' || dt.k === 'refeedS') { const m = (dt.k === 'refeed' ? REFEED : REFEEDS)[dt.n - 1]; add('meal1', m1, 20, 'food', 'Reprise, repas 1', (m.full ? MEAL.R1.items : m.items).concat(['Créatine 5 g']), 'fixed', { meal: m.full ? 'R1' : 'refeed', recipe: m.full ? 'r1' : rfR(dt.k, dt.n) }); }
-  else if (dt.k === 'water') add('meal1', m1, 5, 'food', 'Eau, sel, créatine', MEAL.WATER.items, 'fixed', { meal: 'water' });
   add('dhuhr', pr.dhuhr, 30, 'faith', 'Dhuhr, sunna, sieste', ['4 rakʿa de sunna avant, 2 après', 'Sieste de 15 à 20 minutes'], 'prayer', { prayer: 'dhuhr' });
   add('asr', pr.asr, 15, 'faith', 'ʿAṣr, adhkār du soir', ['Adhkār du soir et sayyid al-istighfār'], 'prayer', { prayer: 'asr' });
-  add('caf', 960, 0, 'life', 'Dernière caféine', [], 'marker');
-  add('maghrib', pr.maghrib, 15, 'faith', dt.k === 'sfast' ? 'Maghrib et ifṭār' : 'Maghrib et sa sunna', dt.k === 'sfast' ? ['De l’eau d’abord, puis la boîte de sardines', 'Deux rakʿa de sunna après'] : ['Deux rakʿa de sunna après'], 'prayer', { prayer: 'maghrib' });
+  if (!water) add('caf', 960, 0, 'life', 'Dernière caféine', [], 'marker');
+  add('maghrib', pr.maghrib, 15, 'faith', dt.k === 'sfast' ? 'Maghrib et ifṭār' : 'Maghrib et sa sunna', dt.k === 'sfast' ? ['Romps à l’eau, puis la boîte de sardines', 'Deux rakʿa de sunna après'] : ['Deux rakʿa de sunna après'], 'prayer', { prayer: 'maghrib' });
   add('isha', pr.isha, 15, 'faith', 'ʿIshāʾ et sa sunna', ['Deux rakʿa de sunna après', 'Le witr avant de dormir si tu ne te lèves pas la nuit'], 'prayer', { prayer: 'isha' });
   const cT = Math.max(1140, Math.ceil((pr.isha + 20) / 5) * 5);
-  if (c) add('cardio', cT, c.dur + 10, 'sport', c.title, c.detail, 'fixed', { cardio: true, walk: !!c.walk });
-  const m2 = c ? Math.max(1215, cT + c.dur + 15) : 1215;
+  if (c) add('cardio', cT, c.dur, 'sport', c.title, c.detail, 'fixed', { cardio: true, walk: !!c.gps, eve: c.key, test: !!c.test });
+  const m2 = c ? Math.max(1215, cT + c.dur + 5) : 1215;
   if (dt.k === 'seat') add('meal2', m2, 20, 'food', 'Repas 2', MEAL.R2.items, 'fixed', { meal: 'R2', recipe: 'r2' });
   else if (dt.k === 'sfast') add('meal2', m2, 20, 'food', 'Repas 2, sans les sardines', MEAL.R2S.items, 'fixed', { meal: 'R2S', recipe: 'r2s' });
   else if (dt.k === 'refeed' || dt.k === 'refeedS') { const m = (dt.k === 'refeed' ? REFEED : REFEEDS)[dt.n - 1]; add('meal2', m2, 20, 'food', 'Reprise, repas 2', m.full ? MEAL.R2.items : m.items, 'fixed', { meal: m.full ? 'R2' : 'refeed', recipe: m.full ? 'r2' : rfR(dt.k, dt.n) }); }
+  if (water && dt.last) { const t = minOf(dt.endMs); add('rupture', t, 20, 'food', 'Rupture du jeûne : eau, puis bouillon', ['Romps à l’eau, comme le Prophète ﷺ quand il n’avait pas de dattes (Abū Dāwūd, at-Tirmidhī)', '300 ml de bouillon chaud, bu lentement, en 15 minutes', 'Rien d’autre ce soir : les paliers protègent tout ce que tu as gagné'], 'fixed', { meal: 'refeed', recipe: 'broth' }); }
   for (const f of foodItems(s, pr)) items.push(f);
-  add('recap', 1380, 15, 'life', 'Bilan du jour', ['L’analyse du soir arrive ici', 'Choisis ta correction pour demain']);
+  add('recap', 1380, 15, 'life', 'Rapport du soir', ['Ton rapport arrive ici vers 23:10 : lis-le en entier', 'Il te dit ce que tes manquements changent pour la suite'], 'fixed', { recap: true });
   add('night', 1395, 15, 'faith', 'Al-Mulk, Āyat al-Kursī, les 3 dernières sourates', ['Téléphone hors de la chambre'], 'fixed', { sunnah: 'mulk' });
   add('sleep', 1440, 0, 'sleep', 'Coucher', [], 'marker');
   items.sort((a, b) => a.t - b.t);
   return { items, dt, pr, gym: g, cardio: c };
 }
+/** Prières obligatoires non cochées la veille (à partir du début du programme). */
+function qadaFor(s) {
+  const y = addD(s, -1); if (y < P.start) return [];
+  const m = prayedMap(y);
+  return PRAYERS.filter((k) => !m[k]);
+}
+/** Argent : 100 € par jour depuis le 3 déc. ; la dette se répartit sur les 7 jours suivants. */
+function moneyDebt(s) { const t = today(); let d = 0; for (let x = P.gymStart; x < s && x < t; x = addD(x, 1)) d += 100 - moneyOf(day(x)); return Math.max(0, Math.round(d)); }
+const moneyGoal = (s) => { const debt = moneyDebt(s); return { debt, goal: 100 + Math.ceil(debt / 7 / 5) * 5 }; };
 
 // ---------- la journée sans trou ----------
 const DAY_A = 360, DAY_B = 1440;
@@ -198,12 +199,12 @@ function dayLine(s) {
     if (!ok) over.push(t);
   }
   free = free.filter(([a, b]) => b - a >= 10).sort((a, b) => a[0] - b[0]);
-  const markers = plan.items.filter((i) => i.kind === 'marker' && i.t < DAY_B);
+  const markers = plan.items.filter((i) => i.kind === 'marker' && i.t < DAY_B), mg = moneyGoal(s);
   const blocks = free.map(([a, b]) => {
     const notes = [];
     for (const m of markers) if (m.t > a && m.t < b) notes.push(hm(m.t) + ' : ' + m.title.toLowerCase());
     const pr = plan.pr; if (a < pr.dhuhr - 10 && b > pr.sunrise + 15) notes.push('Duḥā possible jusqu’à ' + hm(pr.dhuhr - 12));
-    return { kind: 'money', id: 'm' + a, t: a, dur: b - a, cat: 'money', title: '+100 €', notes };
+    return { kind: 'money', id: 'm' + a, t: a, dur: b - a, cat: 'money', title: '+' + mg.goal + ' €', notes };
   });
   const inBlock = (t) => blocks.some((b) => t > b.t && t < b.t + b.dur);
   const fixed = plan.items.filter((i) => !(i.kind === 'marker' && inBlock(i.t)));
@@ -223,21 +224,18 @@ function nowEntry(line) {
 }
 
 // ---------- le jeûne ----------
-/** Heures de jeûne en cours : { hours, start, water, stage, next, nextIn } ou null. */
+/** Jeûne en cours : { hours, day, of, start, end, water, stage, next, nextIn, left } ou null. */
 function fastInfo(ms = Date.now()) {
-  const t = dateOf(ms);
-  for (const ph of ['fast1', 'fast2']) {
-    const r = P[ph]; if (t < r[0] || t > r[1]) continue;
-    const cfgStart = S.cfg.fasts && S.cfg.fasts[ph];
-    const start = cfgStart ? Date.parse(cfgStart) : ph === 'fast1' ? parisMs(r[0], 22 * 60) : parisMs(addD(r[0], -1), 21 * 60);
-    if (ms < start) return { upcoming: true, start, water: true, ph };
-    return fastState(ms, start, true, ph);
+  const C = cal();
+  for (const [ph, a, z, h] of [['fast1', C.f1s, C.f1e, P.fast1H], ['fast2', C.f2s, C.f2e, P.fast2H]]) {
+    if (ms < a && a - ms < 18 * 3.6e6) return { upcoming: true, start: a, end: z, water: true, ph };
+    if (ms >= a && ms < z) return { ...fastState(ms, a, true, ph), end: z, of: Math.round(h / 24), planned: h, left: (z - ms) / 3.6e6 };
   }
   // Hors jeûne à l'eau : temps depuis la fin du dernier repas prévu.
-  let last = null;
+  const t = dateOf(ms); let last = null;
   for (const s of [addD(t, -1), t]) {
     for (const i of buildPlan(s).items) {
-      if (!i.meal || i.meal === 'water') continue;
+      if (!i.meal) continue;
       const a = parisMs(s, i.t), b = parisMs(s, i.t + i.dur);
       if (ms >= a && ms < b) return { eating: true, item: i };
       if (b <= ms && (!last || b > last)) last = b;
@@ -249,5 +247,5 @@ function fastState(ms, start, water, ph) {
   const hours = Math.max(0, (ms - start) / 3.6e6);
   let stage = FAST_PHASES[0], next = null;
   for (const f of FAST_PHASES) { if (f.h <= hours) stage = f; else { next = f; break; } }
-  return { hours, start, water, ph, stage, next, nextIn: next ? next.h - hours : null };
+  return { hours, day: Math.floor(hours / 24) + 1, start, water, ph, stage, next, nextIn: next ? next.h - hours : null };
 }

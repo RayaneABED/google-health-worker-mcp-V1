@@ -58,12 +58,13 @@ function courseView() {
   else if (saved && Date.now() - saved.t0 < 8 * 3600e3) h += pane('<div class="now"><div class="top"><span class="live" style="--c:var(--warn)"><i></i>Sortie interrompue</span></div><p class="small mut">L’app a été fermée pendant une sortie : ' + fmt(liveDist(saved.pts) / 1000, 2) + ' km enregistrés.</p><div class="btns" style="margin-top:0"><button class="btn pri" data-act="liveresume">Reprendre</button><button class="btn" data-act="livefinish">Terminer</button></div></div>', '', 1);
   h += '<div class="map rise" id="mapslot" style="--i:2"><span class="gps" id="gpschip"><i style="--c:var(--ink3)"></i>Recherche du GPS…</span>' + (window.L ? '' : '<div class="ovl" id="mapovl">Chargement de la carte…</div>') + '</div>';
   if (!RUN.on) h += '<button class="startbtn rise" style="--i:3" data-act="runstart">' + IC.play + 'Démarrer une sortie</button>';
+  h += profileCard();
   const runs = runsList(), wk = runs.filter((r) => r.date > addD(today(), -7)), prog = runs.filter((r) => r.date >= P.start);
   const vd = runs.filter((r) => r.stats && r.stats.vdot).map((r) => r.stats.vdot);
   h += pane('<div class="kv three"><div><small>7 derniers jours</small><b>' + fmt(sum(wk.map((r) => r.dist)) / 1000, 1) + '<em>km</em></b><span class="ctx">' + wk.length + ' sortie' + (wk.length > 1 ? 's' : '') + '</span></div><div><small>Depuis le 2 déc.</small><b>' + fmt(sum(prog.map((r) => r.dist)) / 1000, 1) + '<em>km</em></b><span class="ctx">' + fmt(sum(prog.map((r) => (r.stats && r.stats.kcal) || 0))) + ' kcal</span></div><div><small>Forme (VDOT)</small><b>' + (vd.length ? fmt(Math.max(...vd), 1) : '–') + '</b><span class="ctx">' + (vd.length ? 'meilleure valeur' : 'dès une course de 1,5 km') + '</span></div></div>', '', 4);
   const pend = fitWorkouts().filter((w) => !S.runs['fit-' + w.id] && !S.runs['fit-' + w.id + '-x']);
   let list = '';
-  if (!runs.length && !pend.length) list = '<p class="small mut">Aucune sortie pour l’instant. Lance le suivi avant ta marche du soir : la carte trace ton parcours et l’app calcule tout le reste.</p>';
+  if (!runs.length && !pend.length) list = '<p class="small mut">Aucune sortie pour l’instant. Lance le suivi avant ta séance du soir : la carte trace ton parcours et l’app calcule tout le reste.</p>';
   for (const r of runs.slice(0, 40)) {
     const s = r.stats || {}, c = r.kind === 'run' ? 'var(--c-kcal)' : 'var(--c-steps)';
     list += '<button class="rcard" data-act="open" data-p="run" data-id="' + esc(r.id) + '"><span class="rthumb">' + routeSvg(r.shape, c) + '</span><span><span class="tt">' + esc(r.name || (r.kind === 'run' ? 'Course' : 'Marche')) + '</span> <span class="small dim">' + esc(cap(dMed(r.date || today()))) + (r.start ? ', ' + hm(minOf(Date.parse(r.start))) : '') + '</span><span class="mt"><span><b>' + fmt(r.dist / 1000, 2) + '</b> km</span><span><b>' + clock(r.moving) + '</b></span><span><b>' + pace(s.pace) + '</b> /km</span></span>' + (r.src === 'fitbit' ? '<span class="xs dim">enregistrée par la montre</span>' : r.fasted ? '<span class="xs dim">à jeun</span>' : '') + '</span></button>';
@@ -97,7 +98,7 @@ async function wakeOn() { try { if (navigator.wakeLock && !RUN.wake) { RUN.wake 
 function wakeOff() { try { if (RUN.wake) RUN.wake.release(); } catch (_) {} RUN.wake = null; }
 function liveHtml() {
   return '<div class="lmap"><div id="lmapc"></div></div><div class="ltop"><span class="gps" id="lgps" style="position:static"><i style="--c:var(--ink3)"></i>GPS…</span><span style="display:flex;gap:8px"><button class="ibtn" data-act="livefollow" aria-label="Recentrer">' + IC.pin + '</button><button class="ibtn" data-act="livedark" aria-label="Écran noir">' + IC.dark + '</button><button class="ibtn" data-act="livehide" aria-label="Réduire">' + IC.down + '</button></span></div>' +
-    '<div class="lst"><div class="ltime" id="ltime">0:00</div><div class="lgrid"><div><b id="ldist">0,00</b><small>km</small></div><div><b id="lpace">–</b><small>allure /km</small></div><div><b id="lavg">–</b><small>moyenne /km</small></div></div><div class="lbtns"><button data-act="livestop" aria-label="Terminer">' + IC.stop + '</button><button class="main" data-act="livepause" id="lpause" aria-label="Pause">' + IC.pause + '</button><button data-act="livedark" aria-label="Écran noir">' + IC.dark + '</button></div></div>' +
+    '<div class="lst"><div class="ltest" id="ltest"></div><div class="ltime" id="ltime">0:00</div><div class="lgrid"><div><b id="ldist">0,00</b><small>km</small></div><div><b id="lpace">–</b><small>allure /km</small></div><div><b id="lavg">–</b><small>moyenne /km</small></div></div><div class="lbtns"><button data-act="livestop" aria-label="Terminer">' + IC.stop + '</button><button class="main" data-act="livepause" id="lpause" aria-label="Pause">' + IC.pause + '</button><button data-act="livedark" aria-label="Écran noir">' + IC.dark + '</button></div></div>' +
     '<div class="lcal" id="lcal"><b>Calibrage du GPS</b><span id="lcalacc">Recherche des satellites…</span><span class="xs dim">Reste dehors, téléphone face au ciel. Le chrono démarre seul dès que la précision passe sous ' + CAL_ACC + ' m.</span><button class="btn" data-act="livego">Démarrer maintenant</button></div>' +
     '<div class="pocket" data-act="livedark"><b id="ptime">0:00</b><span id="pdist">0,00 km</span><span class="xs" style="margin-top:20px">Touche l’écran pour revenir</span></div>';
 }
@@ -119,7 +120,12 @@ function updLive() {
   let cur = null; const pts = RUN.pts, last = lastOf(pts);
   if (last && !RUN.paused) { let j = pts.length - 1, d = 0; while (j > 0 && last[2] - pts[j - 1][2] <= 30 && pts[j - 1][4] === last[4]) { d += hav(pts[j - 1], pts[j]); j--; } const dt = last[2] - pts[j][2]; if (d > 25 && dt > 0 && Date.now() / 1000 - (RUN.t0 / 1000 + last[2]) < 20) cur = (dt / d) * 1000; }
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-  set('ltime', clock(el)); set('ptime', clock(el)); set('ldist', fmt(km, 2)); set('pdist', fmt(km, 2) + ' km');
+  if (RUN.test && RUN.ready) {
+    const left = RUN.test.sec - el; set('ltime', clock(Math.max(0, left))); set('ptime', clock(Math.max(0, left)));
+    const tl = $('#ltest'); if (tl) { tl.style.display = 'block'; tl.textContent = 'Épreuve Cooper : ' + fmt(RUN.dist) + ' m'; }
+    if (left <= 0 && !RUN.test.m) { RUN.test.m = Math.round(RUN.dist); try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch (_) {} toast('Temps ! ' + fmt(RUN.test.m) + ' m. Marche 5 minutes.'); setTimeout(() => ACT.livefinish(), 400); return; }
+  } else { set('ltime', clock(el)); set('ptime', clock(el)); }
+  set('ldist', fmt(km, 2)); set('pdist', fmt(km, 2) + ' km');
   set('lpace', RUN.paused ? 'pause' : cur ? pace(cur) : '–'); set('lavg', km > 0.05 ? pace(el / km) : '–'); set('mini', clock(el));
   const g = $('#lgps'); if (g) g.innerHTML = '<i style="--c:' + accColor(RUN.acc) + '"></i>' + (RUN.acc != null ? 'GPS ± ' + Math.round(RUN.acc) + ' m' : 'GPS…');
   const pb = $('#lpause'); if (pb) { pb.innerHTML = RUN.paused ? IC.play : IC.pause; pb.setAttribute('aria-label', RUN.paused ? 'Reprendre' : 'Pause'); }
@@ -159,14 +165,15 @@ ACT.runstart = () => {
   if (RUN.on) return showLive();
   if (!navigator.geolocation) return toast('GPS indisponible sur ce téléphone');
   const good = MAP.pos && MAP.pos.accuracy <= CAL_ACC && Date.now() - (MAP.posAt || 0) < 8000;
-  Object.assign(RUN, { on: true, ready: false, paused: false, id: 'app-' + Date.now().toString(36), t0: 0, pts: [], seg: 0, pausedMs: 0, pauseAt: 0, dist: 0, kmNext: 1, follow: true, acc: MAP.pos ? MAP.pos.accuracy : null });
+  Object.assign(RUN, { on: true, ready: false, paused: false, id: 'app-' + Date.now().toString(36), t0: 0, pts: [], seg: 0, pausedMs: 0, pauseAt: 0, dist: 0, kmNext: 1, follow: true, acc: MAP.pos ? MAP.pos.accuracy : null, test: RUN.pendingTest || null });
+  RUN.pendingTest = null;
   kfReset(); if (RUN.line) RUN.line.setLatLngs([]);
   showLive(); beginWatch(); if (good) liveGo(); else updLive();
 };
 function liveGo() {
   if (!RUN.on || RUN.ready) return;
   RUN.ready = true; RUN.t0 = Date.now(); kfReset(); saveLive(true); updLive();
-  toast('GPS prêt : c’est parti'); try { navigator.vibrate && navigator.vibrate(120); } catch (_) {}
+  toast(RUN.test ? 'Cooper : 12 minutes. Pars.' : 'GPS prêt : c’est parti'); try { navigator.vibrate && navigator.vibrate(RUN.test ? [200, 100, 200] : 120); } catch (_) {}
 }
 ACT.livego = () => liveGo();
 ACT.livepause = () => {
@@ -180,7 +187,7 @@ ACT.livefollow = () => { RUN.follow = true; const l = lastOf(RUN.pts); if (RUN.m
 ACT.liveshow = () => showLive();
 ACT.livehide = () => hideLive();
 ACT.livestop = () => openSheet('<h2>Terminer la sortie ?</h2><p class="small mut">' + fmt(RUN.dist / 1000, 2) + ' km en ' + clock(liveElapsed()) + '.</p><div class="btns"><button class="btn pri" data-act="livefinish">Terminer et enregistrer</button><button class="btn" data-act="close">Continuer</button></div><div class="btns" style="margin-top:8px"><button class="btn red wide" data-act="livediscard">Supprimer sans enregistrer</button></div>');
-ACT.livediscard = () => { endWatch(); RUN.on = false; RUN.ready = false; RUN.pts = []; LS.del('live'); closeSheet(); $('#live').classList.remove('open', 'dark'); document.body.classList.remove('running'); toast('Sortie supprimée'); render(); };
+ACT.livediscard = () => { endWatch(); RUN.on = false; RUN.ready = false; RUN.pts = []; RUN.test = null; LS.del('live'); closeSheet(); $('#live').classList.remove('open', 'dark'); document.body.classList.remove('running'); toast('Sortie supprimée'); render(); };
 ACT.liveresume = () => {
   const sv = LS.get('live'); if (!sv) return;
   Object.assign(RUN, { on: true, ready: true, id: sv.id, t0: sv.t0, pts: sv.pts || [], seg: (sv.seg || 0) + 1, pausedMs: (sv.pausedMs || 0) + (sv.paused ? Date.now() - sv.pauseAt : 0), paused: false, kmNext: 1, follow: true });
@@ -198,9 +205,16 @@ ACT.livefinish = async () => {
   toast('Analyse de ta sortie…');
   const start = new Date(RUN.t0).toISOString(), end = new Date(RUN.t0 + (lastOf(pts)[2] + 5) * 1000).toISOString();
   let hr = []; try { const r = await api('GET', '/hr?from=' + encodeURIComponent(start) + '&to=' + encodeURIComponent(end)); hr = (r && r.points) || []; } catch (_) {}
-  const doc = buildRunDoc({ id: RUN.id, src: 'app', start, pts, hr });
+  const doc = buildRunDoc({ id: RUN.id, src: 'app', start, pts, hr }), tst = RUN.test; RUN.test = null;
+  if (tst) doc.name = 'Épreuve Cooper 12 min';
   S.runs[doc.id] = doc; putDoc('runs/' + doc.id, doc); LS.del('live');
   const d = dateOf(RUN.t0), plan = buildPlan(d); if (plan.items.some((i) => i.id === 'cardio')) saveDay(d, (x) => { x.checks = { ...(x.checks || {}), cardio: true }; }, { silent: true });
+  if (tst) {
+    const m = tst.m || Math.round(liveDist(pts)), td = tst.d || d;
+    saveDay(td, (x) => { x.tests = { ...(x.tests || {}), cooper: m, cooperRun: doc.id, at: new Date().toISOString() }; }, { silent: true });
+    const top = S.stack[S.stack.length - 1]; if (top && top.p === 'test') renderPage(true); else openPage({ p: 'test', d: td });
+    toast('Cooper : ' + fmt(m) + ' m. Maintenant les pompes.'); return;
+  }
   S.sel.sport = 'course'; S.tab = 'sport'; renderTab(true); openPage({ p: 'run', id: doc.id });
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && RUN.on) { wakeOn(); updLive(); } });

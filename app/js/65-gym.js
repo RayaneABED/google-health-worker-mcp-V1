@@ -7,10 +7,21 @@ function gymMode(s) {
   if (s >= '2026-12-23' && dt.k !== 'refeed' && dt.k !== 'refeedS') return 'max';
   return 'build';
 }
+// Les séances s'enchaînent dans un ordre fixe : une séance non faite n'est pas sautée,
+// elle passe au lendemain et tout le calendrier recule d'un jour.
+const CYCLE = ['pushA', 'pullA', 'legsA', 'pushB', 'pullB', 'legsB', 'mob'];
+const gymDone = (d) => { const x = S.days[d]; return !!(x && ((x.checks && x.checks.gym) || (x.gym && Object.values(x.gym).some((a) => Array.isArray(a) && a.some(validSet))))); };
+function gymSeq(s) {
+  return cached('gseq:' + s + ':' + today(), () => {
+    const t = today(); let k = CYCLE.indexOf(WEEK[dow(P.gymStart)]), carried = null; const missed = [];
+    for (let d = P.gymStart; d < s; d = addD(d, 1)) { if (d >= t || gymDone(d)) { k++; carried = null; } else { missed.push(d); carried = carried || d; } }
+    return { key: CYCLE[((k % CYCLE.length) + CYCLE.length) % CYCLE.length], missed, carried };
+  });
+}
 /** La séance d'un jour, adaptée au mode de la phase. */
 function sessionFor(s) {
   if (s < P.gymStart) return null;
-  const key = WEEK[dow(s)], base = SESSIONS[key]; if (!base) return null;
+  const key = gymSeq(s).key, base = SESSIONS[key]; if (!base) return null;
   const mode = gymMode(s);
   const items = base.items.map((it) => {
     const x = { ...it };
@@ -71,6 +82,8 @@ function gymView() {
     let top = '<div class="ph"><h2>' + esc(se.n) + '</h2><span class="tag" style="--c:' + (se.mode === 'fast' ? 'var(--c-fast)' : mob ? 'var(--c-hrv)' : se.mode === 'max' ? 'var(--bad)' : 'var(--c-sport)') + '"><i></i>' + esc(mob && se.mode !== 'fast' ? 'Récupération' : M.n) + '</span></div>';
     top += '<p class="lead" style="color:var(--ink)">' + esc(se.focus) + '</p><p class="small mut" style="margin-top:4px">' + nEx + ' exercices, environ ' + se.min + ' minutes, ' + (s === today() ? 'ce matin' : esc(dMed(s))) + '</p>';
     top += '<p class="small" style="margin-top:10px;line-height:1.55">' + esc(mob ? 'Récupération active : amplitude, respiration, gainage. Aucune série à l’échec, aucune série sautée : c’est cette séance qui te permet d’enchaîner les six autres jours.' : M.txt) + '</p>';
+    const gs = gymSeq(s);
+    if (gs.carried) top += '<div class="warnbox"><b>Séance non faite le ' + esc(dShort(gs.carried)) + '</b><p class="small" style="line-height:1.5">Elle n’est pas sautée : elle passe ' + (s === today() ? 'aujourd’hui' : 'ce jour-là') + ' et tout le calendrier recule d’un jour. ' + (gs.missed.length > 1 ? gs.missed.length + ' séances non faites depuis le début.' : '') + '</p></div>';
     if (M.before) top += '<div class="warnbox"><b>Avant de commencer</b>' + ulist(M.before, 'var(--warn)') + '</div>';
     h += pane(top, '', 2);
     let num = 0;

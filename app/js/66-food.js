@@ -49,20 +49,6 @@ function foodItems(s, pr) {
   return out;
 }
 
-// ---------- carte « Manger et boire » ----------
-function foodCard(s) {
-  const dt = dayType(s), plan = buildPlan(s), k = dt.k === 'water' ? 'water' : dt.k === 'sfast' ? 'sfast' : dt.k === 'seat' ? 'seat' : dt.k === 'refeed' || dt.k === 'refeedS' ? 'refeed' : null;
-  if (!k) return '';
-  if (s === P.start) return '';
-  const D = DRINKS[k], meals = plan.items.filter((i) => i.recipe && RECIPES[i.recipe]);
-  let h = '<div class="ph"><h2>Manger et boire</h2>' + (meals.length ? '<span class="small dim">' + fmt(sum(meals.map((m) => RECIPES[m.recipe].kcal))) + ' kcal, ' + sum(meals.map((m) => RECIPES[m.recipe].prot)) + ' g de protéines</span>' : '') + '</div>';
-  h += '<p class="lead" style="color:var(--ink);font-weight:500">' + esc(D.title) + '</p>';
-  if (meals.length) h += '<div class="rows" style="margin-top:6px">' + meals.map((m) => { const R = RECIPES[m.recipe]; return '<button class="row" data-act="open" data-p="recipe" data-id="' + m.recipe + '"><span class="mealpic">' + plateSvg(R.plate) + '</span><span class="tx"><span class="tt">' + esc(hm(m.t) + '  ' + m.title) + '</span><span class="ds">' + esc(R.n + ', ' + R.kcal + ' kcal, ' + R.prot + ' g de protéines') + '</span></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>'; }).join('') + '</div>';
-  h += '<div class="drinks">' + D.lines.map(([t, x]) => '<div><span class="num">' + esc(t) + '</span><span>' + esc(x) + '</span></div>').join('') + '</div>';
-  h += '<p class="small" style="margin-top:10px"><b>' + esc(D.total) + '</b></p>' + ulist(D.rules, 'var(--warn)').replace('class="ls"', 'class="ls small" style="margin-top:8px;color:var(--ink2)"');
-  const t = tripOn(s); if (t) h += '<button class="lesson" data-act="shop" style="margin-top:14px"><span class="md">Courses aujourd’hui vers ' + hm(plan.pr.asr + 20) + '</span><div class="lt" style="font-size:17px">' + shopList(t).length + ' articles pour ' + (t.days.length === 1 ? 'demain' : 'les ' + t.days.length + ' prochains jours') + '</div><div class="lp">Touche pour voir la liste</div></button>';
-  return pane(h, '', 4);
-}
 ACT.shop = () => {
   const s = S.view, t = tripOn(s); if (!t) return;
   const got = day(s).shop || {}, list = shopList(t), preps = prepOf(t);

@@ -175,7 +175,7 @@ const INFO = {
     why: `C’est le moteur de ta perte de gras. Un déficit de 770 kcal par jour, c’est environ 0,1 kg de gras en moins chaque jour.`,
     read: `Jeûne à l’eau : déficit égal à toute ta dépense. Sèche : 700 à 1 400 kcal selon ton activité.`,
     improve: [`Les jours de sèche, le déficit vient surtout de tes pas et de ton cardio`],
-    deep: `Repas fixes estimés : repas 1 ≈ 580 kcal (6 œufs, fromage blanc, concombre), repas 2 ≈ 1 290 kcal (500 g de poulet, sardines, légumes, fromage blanc). Soit environ 1 870 kcal et 250 g de protéines par jour.`,
+    deep: `Repas fixes estimés : repas 1 ≈ 565 kcal (6 œufs, fromage blanc, concombre), repas 2 ≈ 1 260 kcal (500 g de poulet, sardines, légumes, kimchi, fromage blanc). Soit environ 1 825 kcal et 263 g de protéines par jour.`,
   },
   protein: {
     name: 'Protéines', full: 'Protéines estimées du jour', unit: 'g', dec: 0, color: 'var(--c-body)', better: 'up', src: 'calc',

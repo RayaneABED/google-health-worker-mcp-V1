@@ -9,15 +9,15 @@ const RECIPES = {
     tips: ['Mange les œufs en premier : les protéines calent mieux.', 'Mâche lentement : 15 minutes au moins.'],
   },
   r2: {
-    n: 'Poulet, sardines et légumes verts', meal: 'Repas 2', time: '15 min (poulet cuit à l’avance)', kcal: 1245, prot: 203, plate: 'r2',
-    ing: [['Poulet cuit (filets ou hauts de cuisse)', '500 g'], ['Sardines ou maquereau en boîte', '1 boîte'], ['Légumes verts (haricots, brocoli, courgettes, épinards)', '400 g'], ['Ail', '2 gousses'], ['Gingembre frais', '2 cm'], ['Piment', 'au goût'], ['Vinaigre de cidre', '1 c. à soupe'], ['Fromage blanc 0 %', '250 g'], ['Cannelle', '1 c. à café']],
-    steps: ['Fais cuire les légumes : 8 minutes à la vapeur pour le brocoli et les haricots, ou 6 minutes à la poêle pour les courgettes. Sale.', 'Hache l’ail et le gingembre.', 'Réchauffe le poulet 2 à 3 minutes à la poêle avec l’ail, le gingembre et le piment.', 'Égoutte les sardines et dispose-les à côté.', 'Arrose les légumes de vinaigre, poivre.', 'Dessert : fromage blanc saupoudré de cannelle.'],
+    n: 'Poulet, sardines et légumes verts', meal: 'Repas 2', time: '15 min (poulet cuit à l’avance)', kcal: 1260, prot: 205, plate: 'r2',
+    ing: [['Poulet cuit (filets ou hauts de cuisse)', '500 g'], ['Sardines ou maquereau en boîte', '1 boîte'], ['Légumes verts (haricots, brocoli, courgettes, épinards)', '400 g'], ['Ail', '2 gousses'], ['Gingembre frais', '2 cm'], ['Piment', 'au goût'], ['Vinaigre de cidre', '1 c. à soupe'], ['Kimchi, si tu en trouves', '100 g'], ['Fromage blanc 0 %', '250 g'], ['Cannelle', '1 c. à café']],
+    steps: ['Fais cuire les légumes : 8 minutes à la vapeur pour le brocoli et les haricots, ou 6 minutes à la poêle pour les courgettes. Sale.', 'Hache l’ail et le gingembre.', 'Réchauffe le poulet 2 à 3 minutes à la poêle avec l’ail, le gingembre et le piment.', 'Égoutte les sardines et dispose-les à côté.', 'Arrose les légumes de vinaigre, poivre.', 'Ajoute 100 g de kimchi froid à côté, si tu en as (🇰🇷).', 'Dessert : fromage blanc saupoudré de cannelle.'],
     tips: ['Commence par les légumes : ils remplissent l’estomac et ralentissent le repas.', 'Les sardines apportent les oméga-3 qui manquent au reste du programme.'],
   },
   r2s: {
-    n: 'Poulet et légumes verts', meal: 'Repas 2 (jour de jeûne)', time: '15 min (poulet cuit à l’avance)', kcal: 1045, prot: 183, plate: 'r2s',
-    ing: [['Poulet cuit', '500 g'], ['Légumes verts', '400 g'], ['Ail', '2 gousses'], ['Gingembre frais', '2 cm'], ['Piment', 'au goût'], ['Vinaigre de cidre', '1 c. à soupe'], ['Fromage blanc 0 %', '250 g'], ['Cannelle', '1 c. à café']],
-    steps: ['Même préparation que le repas 2, sans les sardines : tu les as mangées à l’ifṭār.', 'Légumes à la vapeur ou à la poêle, poulet réchauffé avec ail, gingembre et piment.', 'Dessert : fromage blanc et cannelle.'],
+    n: 'Poulet et légumes verts', meal: 'Repas 2 (jour de jeûne)', time: '15 min (poulet cuit à l’avance)', kcal: 1060, prot: 185, plate: 'r2s',
+    ing: [['Poulet cuit', '500 g'], ['Légumes verts', '400 g'], ['Ail', '2 gousses'], ['Gingembre frais', '2 cm'], ['Piment', 'au goût'], ['Vinaigre de cidre', '1 c. à soupe'], ['Kimchi, si tu en trouves', '100 g'], ['Fromage blanc 0 %', '250 g'], ['Cannelle', '1 c. à café']],
+    steps: ['Même préparation que le repas 2, sans les sardines : tu les as mangées à l’ifṭār.', 'Légumes à la vapeur ou à la poêle, poulet réchauffé avec ail, gingembre et piment.', 'Kimchi froid à côté, si tu en as.', 'Dessert : fromage blanc et cannelle.'],
     tips: ['Bois 1,5 L d’eau entre l’ifṭār et le coucher : tu n’as rien bu de la journée.'],
   },
   broth: {
@@ -66,8 +66,8 @@ const RECIPES = {
 
 // Ce qu'il faut acheter pour une journée, selon ce qu'on y mange.
 const BUY = {
-  seat: [['eggs', 6], ['fb', 500], ['cuc', 1], ['chicken', 650], ['sard', 1], ['veg', 400], ['garlic', 2], ['ginger', 20]],
-  sfast: [['eggs', 6], ['fb', 500], ['cuc', 1], ['chicken', 650], ['sard', 1], ['veg', 400], ['garlic', 2], ['ginger', 20]],
+  seat: [['eggs', 6], ['fb', 500], ['cuc', 1], ['chicken', 650], ['sard', 1], ['veg', 400], ['garlic', 2], ['ginger', 20], ['kimchi', 100]],
+  sfast: [['eggs', 6], ['fb', 500], ['cuc', 1], ['chicken', 650], ['sard', 1], ['veg', 400], ['garlic', 2], ['ginger', 20], ['kimchi', 100]],
   rf1: [], rf2: [['eggs', 4]], rf3: [['eggs', 8], ['fb', 500], ['courg', 400]], rf4: [['chicken', 650], ['veg', 400], ['eggs', 8], ['garlic', 1]],
   rfs1: [['eggs', 8]],
   broth: [['wings', 1500], ['onion', 1], ['carrot', 2], ['celery', 2], ['garlic', 3], ['ginger', 30]],
@@ -75,38 +75,7 @@ const BUY = {
 const ITEM = {
   eggs: ['Œufs', ''], fb: ['Fromage blanc 0 %', 'g'], cuc: ['Concombres', ''], chicken: ['Poulet cru (filets ou hauts de cuisse)', 'g'], sard: ['Sardines ou maquereau en boîte', 'boîtes'],
   veg: ['Légumes verts (haricots, brocoli, courgettes, épinards)', 'g'], garlic: ['Gousses d’ail', ''], ginger: ['Gingembre frais', 'g'], courg: ['Courgettes', 'g'],
-  wings: ['Ailes ou carcasses de poulet', 'g'], onion: ['Oignon', ''], carrot: ['Carottes', ''], celery: ['Branches de céleri', ''],
+  wings: ['Ailes ou carcasses de poulet', 'g'], onion: ['Oignon', ''], carrot: ['Carottes', ''], celery: ['Branches de céleri', ''], kimchi: ['Kimchi, si tu en trouves (épicerie asiatique)', 'g'],
 };
 const STAPLES = ['Sel', 'Poivre', 'Vinaigre de cidre', 'Cannelle', 'Piment', 'Thé vert', 'Café', 'Créatine'];
 
-// Les boissons et les règles de chaque type de journée.
-const DRINKS = {
-  water: { title: 'Rien à manger aujourd’hui', lines: [
-    ['06:00', 'Au réveil : 500 ml d’eau et 1/4 de cuillère à café de sel'],
-    ['07:00', 'Café noir ou thé vert, sans sucre (2 tasses au plus, avant 16:00)'],
-    ['', 'Avant la séance : un grand verre d’eau et 1/4 de cuillère à café de sel'],
-    ['', 'Créatine 5 g dans un verre d’eau après la séance'],
-    ['12:30', 'Au dhuhr : 500 ml d’eau et 1/4 de cuillère à café de sel'],
-    ['', 'Après-midi : 1 L d’eau, tisane de gingembre à volonté'],
-    ['', 'Avant la marche : 500 ml d’eau et 1/4 de cuillère à café de sel'],
-    ['', 'Le soir : 500 ml d’eau ou de tisane'],
-  ], total: 'Environ 3,5 L d’eau et 1 cuillère à café de sel au total sur la journée.', rules: ['Rien d’autre : ni sucre, ni édulcorant, ni lait, ni jus, ni chewing-gum.', 'Potassium, magnésium, vitamine B1 : uniquement selon l’ordonnance de ton médecin.'] },
-  sfast: { title: 'Jeûne de sunna : on mange avant le fajr et après le maghrib', lines: [
-    ['', 'Suḥūr avant le fajr : le repas 1 et 750 ml d’eau avec une pincée de sel'],
-    ['', 'Du fajr au maghrib : rien, ni à manger ni à boire'],
-    ['', 'Au maghrib : de l’eau d’abord, puis la boîte de sardines'],
-    ['', 'Repas 2 sans les sardines'],
-    ['', 'Entre l’ifṭār et le coucher : 1,5 L d’eau'],
-  ], total: 'Environ 2,5 L d’eau, tous bus la nuit.', rules: ['Pas de café après le maghrib si tu veux dormir.'] },
-  seat: { title: 'Deux repas, rien entre les deux', lines: [
-    ['06:00', 'Au réveil : 500 ml d’eau'],
-    ['', 'Café noir ou thé vert, sans sucre, avant 16:00'],
-    ['', 'Entre les repas : 2 L d’eau, thé vert ou tisane'],
-    ['', 'Créatine 5 g avec le repas 1'],
-  ], total: 'Environ 3 L d’eau sur la journée.', rules: ['Zéro sucre, zéro féculent : ni pain, ni riz, ni pâtes, ni pommes de terre, ni fruits sucrés.', 'Rien à grignoter entre les deux repas.'] },
-  refeed: { title: 'Reprise : petites quantités, lentement', lines: [
-    ['', 'Mange chaque repas en 20 minutes au moins'],
-    ['', 'Arrête-toi à la première sensation de satiété'],
-    ['', '2,5 L d’eau dans la journée, et une pincée de sel dans chaque bol'],
-  ], total: 'Environ 2,5 L d’eau.', rules: ['Pas de crudités avant le jour 5 : ton intestin se remet en route.', 'Ballonnements ou diarrhée : reviens au repas de la veille pendant 24 heures.'] },
-};

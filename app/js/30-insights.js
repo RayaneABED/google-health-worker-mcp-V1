@@ -41,9 +41,9 @@ function signals(date) {
   else decision = { k: 'easy', word: 'Allège', c: 'var(--warn)' };
   if (decision.k !== 'na') {
     const t = dayType(date).k, fasting = t === 'water' || t === 'refeed';
-    decision.sub = decision.k === 'go' ? (fasting ? 'Séance complète en mode jeûne et marche complète. Rien ne justifie de lever le pied aujourd’hui.' : 'Séance complète, et cherche à battre tes charges. Aucune série sautée.')
+    decision.sub = decision.k === 'go' ? (fasting ? 'Séance complète en mode jeûne, séance du soir complète. Rien ne justifie de lever le pied aujourd’hui.' : 'Séance complète, et cherche à battre tes charges. Aucune série sautée.')
       : decision.k === 'normal' ? 'Séance complète comme prévue. Pas de record forcé, mais aucune série sautée.'
-      : 'Fatigue réelle mesurée : tu fais la séance quand même, une série de moins par exercice et des charges à 85 %. Marche complète, couché tôt. On adapte, on ne saute pas.';
+      : 'Fatigue réelle mesurée : tu fais la séance quand même, une série de moins par exercice et des charges à 85 %. Séance du soir faite, au bas de ta zone de cœur, couché tôt. On adapte, on ne saute pas.';
   }
   return { date, items, alerts, decision };
 }
@@ -101,7 +101,7 @@ function meaning(id) {
   const nm = norm(id, last[0]), z = nm && nm.s ? (last[1] - nm.m) / nm.s : 0, water = dt.k === 'water', early = water && dt.n <= 3;
   switch (id) {
     case 'hrv':
-      if (early && z < -0.5) return 'Début de jeûne : une VFC plus basse est attendue, le corps s’adapte au manque de sucre. Garde la marche, pas de charge lourde.';
+      if (early && z < -0.5) return 'Début de jeûne : une VFC plus basse est attendue, le corps s’adapte au manque de sucre. La séance reste au programme, en mode jeûne : charges un peu plus basses, toutes les séries.';
       if (z <= -1) return 'Ton système nerveux est sous tension. Allège la séance, ajoute la sieste du dhuhr et couche-toi tôt ce soir.';
       if (z >= 1) return 'Tu récupères très bien : c’est le jour pour faire ta séance complète.';
       return 'Dans ta zone normale : suis le plan tel quel.';
@@ -112,7 +112,7 @@ function meaning(id) {
     case 'sleep': case 'debt':
       return 'Ton planning prévoit au plus 6 h de nuit (00:00 → 06:00). La sieste du dhuhr et un coucher à 23:00 quand c’est possible comblent la différence.';
     case 'steps': case 'distance': case 'activeKcal':
-      return water ? 'Pendant le jeûne, la marche de 60 minutes du soir suffit à atteindre environ 8 000 à 10 000 pas, sans fatigue.' : 'Chaque tranche de 2 000 pas brûle environ 100 kcal de plus pour toi : c’est le levier le plus simple pour creuser le déficit.';
+      return water ? 'Pendant le jeûne, la séance du soir fait à elle seule 5 000 pas ou plus. Vise 12 000 sur la journée : marche pendant tes appels.' : 'Chaque tranche de 2 000 pas brûle environ 100 kcal de plus pour toi : c’est le levier le plus simple pour creuser le déficit.';
     case 'kcal': case 'deficit': case 'fat':
       return water ? 'En jeûne à l’eau, tout ce que tu brûles est puisé dans tes réserves : environ 0,3 kg de gras par jour.' : 'Le gras perdu dépend du déficit cumulé : 7 700 kcal de déficit font environ 1 kg de gras.';
     case 'weight': case 'rate':

@@ -116,26 +116,42 @@ PAGES.signals = (p) => {
 
 // ---------- jeûne ----------
 PAGES.fast = () => {
-  const f = fastInfo(), I = INFO.fast, dt = dayType(today());
-  let h = '<div class="pgh"><h1>Le jeûne</h1><div class="sub">' + esc(f && f.water ? 'Jeûne à l’eau, jour ' + dt.n + ' sur ' + dt.of : 'Heures depuis ton dernier repas') + '</div></div>';
+  const f = fastInfo(), I = INFO.fast, C = cal();
+  const sub = f && f.water && !f.upcoming ? 'Jeûne à l’eau, jour ' + f.day + ' sur ' + f.of : f && f.upcoming ? 'Jeûne à l’eau à venir' : 'Heures depuis ton dernier repas';
+  let h = '<div class="pgh"><h1>Le jeûne</h1><div class="sub">' + esc(sub) + '</div></div>';
+  const fmtDT = (ms) => new Date(ms).toLocaleString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   if (f && f.upcoming) h += '<p class="lead" style="color:var(--ink)">Le jeûne commence ' + (dateOf(f.start) === today() ? 'aujourd’hui' : 'le ' + dShort(dateOf(f.start))) + ' à ' + hm(minOf(f.start)) + '.</p>';
   else if (f && !f.eating) {
-    h += '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 2px 0"><div class="hero" style="color:var(--c-fast)">' + Math.floor(f.hours) + '<small>h ' + pad(Math.floor((f.hours % 1) * 60)) + '</small></div><div class="small mut" style="text-align:right">depuis le<br>' + esc(new Date(f.start).toLocaleString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</div></div>';
+    h += '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 2px 0"><div class="hero" style="color:var(--c-fast)">' + Math.floor(f.hours) + '<small>h ' + pad(Math.floor((f.hours % 1) * 60)) + '</small></div><div class="small mut" style="text-align:right">depuis le<br>' + esc(fmtDT(f.start)) + '</div></div>';
+    if (f.water) h += '<div class="meter" style="--c:var(--c-fast);--w:' + (clamp(f.hours / f.planned, 0, 1) * 100).toFixed(1) + '%;margin:14px 2px 6px;height:8px"><i></i></div><div class="small mut" style="display:flex;justify-content:space-between;margin:0 2px"><span>' + Math.round(f.hours) + ' h sur ' + f.planned + '</span><span>rupture ' + esc(fmtDT(f.end)) + '</span></div>';
   } else if (f && f.eating) h += '<p class="lead">Tu es dans ton créneau de repas.</p>';
+  if (!f || f.water || f.upcoming) {
+    h += pane(ph('Ce que tu as le droit de prendre') + '<p class="small mut" style="margin:-4px 0 10px">Rien d’autre. Tu choisis quand.</p><div class="okl">' + FAST_OK.map((x) => '<div><b>' + esc(x.n) + '</b><span>' + esc(x.d) + '</span></div>').join('') + '</div><h3 style="margin:16px 0 8px;font-size:15px">Interdit, même un peu</h3>' + ulist(FAST_NO, 'var(--bad)'), '', 1);
+    h += pane(ph('Les multiplicateurs') + '<p class="small mut" style="margin:-4px 0 10px">Ce qui rend chaque heure de jeûne plus puissante, tiré des sources du programme.</p><div class="okl amps">' + FAST_AMP.map((x) => '<div><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div>').join('') + '</div>', '', 2);
+  }
   let tl = '';
   FAST_PHASES.forEach((x, i) => {
     const reached = f && !f.eating && f.hours >= x.h, cur = f && f.stage === x;
-    tl += '<div class="ev' + (reached ? ' done' : '') + (cur ? ' cur' : '') + '" style="--c:var(--c-fast)"><span class="tm">' + x.h + ' h</span><span class="rl"><i style="' + (reached ? '' : 'background:var(--glass4)') + '"></i></span><div class="bd" style="padding-bottom:14px"><span class="tt" style="text-decoration:none;color:' + (reached ? 'var(--ink)' : 'var(--ink2)') + '">' + esc(x.name) + '</span>' + (cur || (!f && i === 0) ? '<p class="small" style="margin-top:6px;line-height:1.55">' + esc(x.body) + '</p><p class="small mut" style="margin-top:6px;line-height:1.55">' + esc(x.feel) + '</p>' : '<span class="ds">' + esc(firstSentence(x.body)) + '</span>') + (f && f.next === x ? '<span class="ds" style="color:var(--c-fast)">dans ' + esc(dur(f.nextIn * 60)) + '</span>' : '') + '</div><span></span></div>';
+    tl += '<div class="ev' + (reached ? ' done' : '') + (cur ? ' cur' : '') + '" style="--c:var(--c-fast)"><span class="tm">' + (x.h >= 48 ? fmt(x.h / 24, x.h % 24 ? 1 : 0) + ' j' : x.h + ' h') + '</span><span class="rl"><i style="' + (reached ? '' : 'background:var(--glass4)') + '"></i></span><div class="bd" style="padding-bottom:14px"><span class="tt" style="text-decoration:none;color:' + (reached ? 'var(--ink)' : 'var(--ink2)') + '">' + esc(x.name) + (x.h >= 48 ? ' <span class="dim" style="font-weight:400">(' + x.h + ' h)</span>' : '') + '</span>' + (cur || (!f && i === 0) ? '<p class="small" style="margin-top:6px;line-height:1.55">' + esc(x.body) + '</p><p class="small mut" style="margin-top:6px;line-height:1.55">' + esc(x.feel) + '</p>' : '<span class="ds">' + esc(firstSentence(x.body)) + '</span>') + (f && f.next === x ? '<span class="ds" style="color:var(--c-fast)">dans ' + esc(dur(f.nextIn * 60)) + '</span>' : '') + '</div><span></span></div>';
   });
-  h += pane(ph('Les paliers') + '<div class="tl">' + tl + '</div>', '', 1);
+  h += pane(ph('Les paliers') + '<div class="tl">' + tl + '</div>', '', 3);
   if (f && f.water) {
     const ks = SER.kcal().filter(([d]) => d >= P[f.ph][0] && d < today());
-    if (ks.length) { const tot = sum(ks.map((x) => x[1])); h += pane(ph('Ce que ce jeûne a déjà puisé') + '<div class="kv"><div><small>Énergie dépensée</small><b>' + fmt(tot) + '<em>kcal</em></b></div><div><small>Gras estimé</small><b>' + fmt(tot / 7700, 2) + '<em>kg</em></b></div></div><p class="xs dim" style="margin-top:8px">Sur ' + ks.length + ' journée' + (ks.length > 1 ? 's' : '') + ' complète' + (ks.length > 1 ? 's' : '') + ' mesurée' + (ks.length > 1 ? 's' : '') + ' par la montre.</p>', '', 2); }
+    if (ks.length) { const tot = sum(ks.map((x) => x[1])); h += pane(ph('Ce que ce jeûne a déjà puisé') + '<div class="kv"><div><small>Énergie dépensée</small><b>' + fmt(tot) + '<em>kcal</em></b></div><div><small>Gras estimé</small><b>' + fmt(tot / 7700, 2) + '<em>kg</em></b></div></div><p class="xs dim" style="margin-top:8px">Sur ' + ks.length + ' journée' + (ks.length > 1 ? 's' : '') + ' complète' + (ks.length > 1 ? 's' : '') + ' mesurée' + (ks.length > 1 ? 's' : '') + ' par la montre.</p>', '', 4); }
   }
-  h += pane('<div class="ph"><h2 class="warn">Quand arrêter</h2></div><p class="prose">' + esc(FAST_ALERT) + '</p>', '', 3);
-  h += pane(acc('f-w', 'Ce que c’est', '<p class="prose">' + esc(I.what) + '</p>', true) + acc('f-y', 'Pourquoi c’est important pour toi', '<p class="prose">' + esc(I.why) + '</p>') + acc('f-r', 'Comment le lire', '<p class="prose">' + esc(I.read) + '</p>') + (I.improve ? acc('f-i', 'Pour mieux le vivre', ulist(I.improve, 'var(--c-fast)')) : '') + (I.deep ? acc('f-d', 'Pour aller plus loin', '<p class="prose">' + esc(I.deep) + '</p>') : ''), 'accp', 4);
-  if (f && f.water) h += '<p class="small dim" style="margin:6px 4px 12px">Début du jeûne mal réglé ? Change-le dans Programme, puis Réglages.</p>';
+  h += pane(ph('Les sources') + '<div class="rows">' + SCIENCE.slice(0, 4).concat(SCIENCE.filter((x) => /Café|Gingembre|Touaregs|Sunna/.test(x.w))).map(sciRow).join('') + '</div><div class="btns" style="margin-top:6px"><button class="btn" data-act="open" data-p="sources">Toutes les sources du programme</button></div>', '', 5);
+  h += pane('<div class="ph"><h2 class="warn">Quand arrêter</h2></div><p class="prose">' + esc(FAST_ALERT) + '</p>' + (f && f.water ? '<div class="btns"><button class="btn red" data-act="fastbreak" data-ph="' + f.ph + '">J’ai rompu le jeûne</button></div><p class="xs dim" style="margin-top:8px">Si ton médecin te fait arrêter, enregistre l’heure : la reprise, les sèches et tout le reste se recalculent à partir de là.</p>' : '') + ((S.cfg.fastEnd || {}).fast1 || (S.cfg.fastEnd || {}).fast2 ? '<div class="btns"><button class="btn" data-act="fastunbreak">Annuler la rupture enregistrée</button></div>' : ''), '', 6);
+  h += pane(acc('f-w', 'Ce que c’est', '<p class="prose">' + esc(I.what) + '</p>', true) + acc('f-y', 'Pourquoi c’est important pour toi', '<p class="prose">' + esc(I.why) + '</p>') + acc('f-r', 'Comment le lire', '<p class="prose">' + esc(I.read) + '</p>') + (I.deep ? acc('f-d', 'Pour aller plus loin', '<p class="prose">' + esc(I.deep) + '</p>') : ''), 'accp', 7);
   return { title: 'Jeûne', body: h + askBtn('fast') };
+};
+const sciRow = (x) => '<div class="row" style="align-items:flex-start"><span class="ic" style="font-size:18px;background:none">' + x.o + '</span><span class="tx"><span class="tt">' + esc(x.w) + ' : ' + esc(low1(x.take)) + '</span><span class="ds">' + esc(x.why) + '</span><span class="ds" style="color:var(--ink)">' + esc(x.apply) + '</span></span></div>';
+ACT.fastbreak = (b) => openSheet('<h2>Rompre le jeûne ?</h2><p class="prose" style="margin-top:8px">Un guerrier ne rompt pas avant l’heure. Mais si ton corps ou ton médecin l’impose, note-le : la reprise commence, et tout le programme se recalcule à partir de là.</p><div class="f"><label for="fbt">Heure de la rupture</label><input id="fbt" type="datetime-local" value="' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) + '"></div><div class="btns"><button class="btn red" data-act="fastbreakok" data-ph="' + b.dataset.ph + '">Enregistrer la rupture</button><button class="btn" data-act="close">Je continue</button></div>');
+ACT.fastbreakok = (b) => { const v = $('#fbt').value, ms = v ? new Date(v).getTime() : Date.now(); if (!(ms > 0) || ms > Date.now() + 60000) return toast('Heure invalide'); saveCfg({ fastEnd: { ...(S.cfg.fastEnd || {}), [b.dataset.ph]: new Date(ms).toISOString() } }); closeSheet(); toast('Rupture enregistrée : programme recalculé'); };
+ACT.fastunbreak = () => { saveCfg({ fastEnd: {} }); toast('Rupture annulée'); };
+PAGES.sources = () => {
+  let h = '<div class="pgh"><h1>Les sources</h1><div class="sub">Ce qu’on a pris à chaque tradition et à chaque étude, et ce que ça donne dans ton programme</div></div>';
+  h += pane('<div class="rows">' + SCIENCE.map(sciRow).join('') + '</div>', '', 1);
+  return { title: 'Sources', body: h };
 };
 
 // ---------- découvertes ----------

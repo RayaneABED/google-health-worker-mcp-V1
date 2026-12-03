@@ -435,7 +435,7 @@ const START = {
 };
 
 const MODES = {
-  fast: { n: 'Mode jeûne', rpe: 7, txt: 'Séance complète, charges à 85 % de ta dernière séance, jamais jusqu’à l’échec. Le but : garder chaque gramme de muscle pendant que le corps brûle le gras.', before: ['Un grand verre d’eau avec 1/4 de cuillère à café de sel avant de commencer', 'Lève-toi lentement entre les exercices au sol', 'Vertige, vision trouble, palpitations : arrête la séance, assieds-toi, bois l’eau salée. Pas de négociation.'] },
+  fast: { n: 'Mode jeûne', rpe: 7, txt: 'Séance complète, charges à 85 % de ta dernière séance, jamais jusqu’à l’échec. Le but : garder chaque gramme de muscle pendant que le corps brûle le gras. Le muscle qu’on sollicite est le muscle qu’on garde.', before: ['Une pincée de sel avant de venir : c’est elle qui tient ta tension', 'Lève-toi lentement entre les exercices au sol', 'Vertige, vision trouble, palpitations : arrête la séance, assieds-toi, bois l’eau salée. Pas de négociation.'] },
   build: { n: 'Mode construction', rpe: 8, txt: 'Toutes les séries, sans en sauter une. Chaque série s’arrête à 2 répétitions de l’échec, pas à 5 : si tu pouvais en faire 5 de plus, la charge était trop légère. Charges en hausse dès que toutes les répétitions sont réussies.' },
   max: { n: 'Mode maximum', rpe: 9, txt: 'Dernière série de chaque exercice d’accessoire jusqu’à l’échec, puis 15 secondes de pause et encore le maximum de répétitions (rest-pause). Sur l’exercice de force, dernière série : le maximum de répétitions propres.' },
 };

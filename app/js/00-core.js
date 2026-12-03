@@ -23,6 +23,8 @@ const dShort = (s) => { const [, m, d] = s.split('-').map(Number); return d + ' 
 const dMed = (s) => JC[dow(s)] + ' ' + dShort(s);
 const dLong = (s) => { const [, m, d] = s.split('-').map(Number); return JL[dow(s)] + ' ' + d + ' ' + ML[m - 1]; };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Minuscule initiale, sauf pour un sigle (KAATSU, VO₂max…). */
+const low1 = (s) => (/^[A-ZÀ-Ý]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 const hm = (m) => { m = Math.round(m); m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
 const dur = (m) => { m = Math.max(0, Math.round(m)); if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return h + ' h' + (r ? ' ' + pad(r) : ''); };
 const fmt = (v, dec = 0) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -130,7 +132,7 @@ function saveDay(s, mut, opt = {}) {
 }
 function saveTask(t, silent) { S.tasks[t.id] = t; if (!silent) render(); putDoc('tasks/' + t.id, t); }
 function delTask(id) { delete S.tasks[id]; render(); delDoc('tasks/' + id); }
-function saveCfg(p) { S.cfg = { ...S.cfg, ...p }; render(); putDoc('config/main', JSON.parse(JSON.stringify(S.cfg))); }
+function saveCfg(p) { S.cfg = { ...S.cfg, ...p }; serCache.clear(); render(); putDoc('config/main', JSON.parse(JSON.stringify(S.cfg))); }
 function saveProgress(name, data) { S.progress[name] = data; putDoc('progress/' + name, data); }
 function saveQuestion(q) { S.questions[q.id] = q; putDoc('questions/' + q.id, q); }
 const pendingWrites = () => inflight > 0 || Object.values(dayTimers).some(Boolean);
